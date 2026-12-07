@@ -148,7 +148,7 @@ if (isset($_GET['section'])) {
         return $out;
     };
     $view = AuditTable::view('backupinfo-dt-' . $key, $section, $_GET, (int) ($_SESSION['glpilist_limit'] ?? 15), ['html' => $links]);
-    echo '<span class="d-none" data-count="' . $total . '" data-filtered="' . (int) $view['filtered_number'] . '"></span>';
+    echo '<span class="d-none" data-count="' . (int) $total . '" data-filtered="' . (int) $view['filtered_number'] . '"></span>';
     echo '<p class="text-muted">' . htmlescape($section['note']) . '</p>';
     foreach ($section['errors'] as $error) {
         echo '<div class="alert alert-warning">' . htmlescape($error) . '</div>';
