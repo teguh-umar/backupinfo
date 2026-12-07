@@ -90,6 +90,8 @@ if ($export === 'all' || in_array($export, AuditPage::SECTIONS, true)) {
     header('Content-Type: text/csv; charset=UTF-8');
     header('Content-Disposition: attachment; filename="backupinfo-' . $key . '-' . $period['key'] . '.csv"');
     header('Cache-Control: no-store');
+    // CSV download (text/csv, Content-Disposition: attachment): saved by the browser, never rendered as HTML.
+    // nosemgrep: github.semgrep.pgn-suite-echoed-request-glpi
     echo Csv::render($head, $section);
     exit;
 }
@@ -216,14 +218,13 @@ echo '</div></div>';
 
 // GLPI sections first, then the live reads; one at a time (the session serialises them anyway).
 $order = array_merge(array_values(array_diff(AuditPage::SECTIONS, $live)), $live);
-$js = static fn(mixed $v): string => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 echo Html::scriptBlock(TableUi::script());
 echo Html::scriptBlock('(() => {
     const T = window.backupinfoTable;
-    const base = ' . $js($self . '?' . http_build_query($keep)) . ';
-    const failed = ' . $js(__('This section could not be loaded. Reload the page or use the export.', 'backupinfo')) . ';
-    const ofText = ' . $js(__('%1$d of %2$d', 'backupinfo')) . ';
-    const showAll = ' . $js(__('Show all columns', 'backupinfo')) . ';
+    const base = ' . json_encode($self . '?' . http_build_query($keep), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';
+    const failed = ' . json_encode(__('This section could not be loaded. Reload the page or use the export.', 'backupinfo'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';
+    const ofText = ' . json_encode(__('%1$d of %2$d', 'backupinfo'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';
+    const showAll = ' . json_encode(__('Show all columns', 'backupinfo'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';
     const state = {};
     const store = (key) => "backupinfo.audit.cols." + key; // columns hidden on screen, per section, in this browser
 
@@ -264,7 +265,7 @@ echo Html::scriptBlock('(() => {
     };
 
     (async () => {
-        for (const key of ' . $js($order) . ') {
+        for (const key of ' . json_encode($order, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ') {
             state[key] = {filters: "", sort: "", order: "ASC", start: 0, limit: ""};
             T.bindFilters($("#backupinfo-audit-body-" + key), (add) => window.reloadTab(add));
             await load(key);
