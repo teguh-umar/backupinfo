@@ -17,17 +17,29 @@ final class Csv
     {
         $fh = fopen('php://temp', 'r+');
         foreach ($meta as $label => $value) {
-            fputcsv($fh, [self::cell($label), self::cell($value)], ',', '"', '');
+            fputcsv($fh, self::neutralizeRow([$label, $value]), ',', '"', '');
         }
         fwrite($fh, "\n");
-        fputcsv($fh, array_map([self::class, 'cell'], $section['columns']), ',', '"', '');
+        fputcsv($fh, self::neutralizeRow($section['columns']), ',', '"', '');
         foreach ($section['rows'] as $row) {
-            fputcsv($fh, array_map([self::class, 'cell'], $row), ',', '"', '');
+            fputcsv($fh, self::neutralizeRow($row), ',', '"', '');
         }
         rewind($fh);
         $out = (string) stream_get_contents($fh);
         fclose($fh);
         return "\xEF\xBB\xBF" . $out;
+    }
+
+    /**
+     * Every cell of one CSV line through cell(), headers included (suite CI rule
+     * glpi-csv-cell-not-neutralized: the call sits directly in the fputcsv argument).
+     *
+     * @param array<array-key, scalar|null> $row
+     * @return list<string|int|float>
+     */
+    public static function neutralizeRow(array $row): array
+    {
+        return array_map([self::class, 'cell'], array_values($row));
     }
 
     public static function cell(mixed $value): string|int|float

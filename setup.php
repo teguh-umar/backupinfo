@@ -7,7 +7,7 @@
  * @license GPL-3.0-or-later
  */
 
-define('PLUGIN_BACKUPINFO_VERSION', '0.6.0');
+define('PLUGIN_BACKUPINFO_VERSION', '0.6.1');
 define('PLUGIN_BACKUPINFO_MIN_GLPI', '11.0.0');
 define('PLUGIN_BACKUPINFO_MAX_GLPI', '11.99.99');
 
@@ -56,17 +56,18 @@ function plugin_init_backupinfo()
     // Restore tests carry their evidence as Documents (Documents tab on the record)
     \Plugin::registerClass(\GlpiPlugin\Backupinfo\RestoreTest::class, ['document_types' => true]);
 
+    // Shared suite classes (ConfigTab, Menu, AssetTab): from suite r8 the shared loader picks the
+    // newest copy among the ACTIVE suite plugins, whichever GLPI loads first, and falls back to this
+    // plugin's own copy on any problem (suite docs/pgnsuite-r8-loader-design.md).
+    require_once __DIR__ . '/lib/pgnsuite/load.php';
+
     // Shared suite sidebar menu (ICT Tools)
-    if (!class_exists(\GlpiPlugin\Pgnsuite\Menu::class, false)) {
-        require_once __DIR__ . '/lib/pgnsuite/Menu.php';
-    }
+    \GlpiPlugin\Pgnsuite\load('Menu', __DIR__);
     \GlpiPlugin\Pgnsuite\Menu::register('backupinfo');
     $PLUGIN_HOOKS[\GlpiPlugin\Pgnsuite\Menu::HOOK]['backupinfo'] = \GlpiPlugin\Backupinfo\Menu::class . '::entry';
 
     // Shared config tab in Setup > General
-    if (!class_exists(\GlpiPlugin\Pgnsuite\ConfigTab::class, false)) {
-        require_once __DIR__ . '/lib/pgnsuite/ConfigTab.php';
-    }
+    \GlpiPlugin\Pgnsuite\load('ConfigTab', __DIR__);
     \GlpiPlugin\Pgnsuite\ConfigTab::register();
     $PLUGIN_HOOKS[\GlpiPlugin\Pgnsuite\ConfigTab::HOOK]['backupinfo'] = \GlpiPlugin\Backupinfo\SuiteConfig::class . '::section';
     // Wrench in Setup > Plugins opens the shared settings page on this section (user, 2026-11-03)
@@ -74,9 +75,7 @@ function plugin_init_backupinfo()
 
     // "Backup" section of the shared ICT Tools asset tab, on Computer only (hub §5).
     // Search options on Computer: plugin_backupinfo_getAddSearchOptionsNew() in hook.php.
-    if (!class_exists(\GlpiPlugin\Pgnsuite\AssetTab::class, false)) {
-        require_once __DIR__ . '/lib/pgnsuite/AssetTab.php';
-    }
+    \GlpiPlugin\Pgnsuite\load('AssetTab', __DIR__);
     \GlpiPlugin\Pgnsuite\AssetTab::register(['Computer']);
     $PLUGIN_HOOKS[\GlpiPlugin\Pgnsuite\AssetTab::HOOK]['backupinfo'] = \GlpiPlugin\Backupinfo\AssetTab::class . '::sections';
 }
