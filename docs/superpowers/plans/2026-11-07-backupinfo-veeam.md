@@ -169,7 +169,7 @@
   - An inline script reads `Registry::formFields` for every type as JSON and, on Type change, adds `d-none` and `disabled` to the cells not in the selected type's list. Hidden inputs are not posted.
   - The new `api_version` input sits on the Password row.
   - New records take `type` from `DEFAULT_TYPE` and `auth_mode` from `defaults(type)`.
-- `setup.php`: the description becomes "Backup Info - backup systems overview and audit evidence for GLPI 11 (PGN GLPI Suite)".
+- `setup.php`: the description becomes "Backup Info - backup systems overview and audit evidence for GLPI 11 (GLPI plugin suite)".
 
 - [ ] **Step 1:** Tests.
   - registry: `formFields('vinchin') === VinchinSource::FORM_FIELDS`, `formFields('nope') === []`, `labels()['vinchin'] === 'Vinchin'`, `gaps('vinchin') === []`.

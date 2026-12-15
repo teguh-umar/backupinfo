@@ -14,6 +14,9 @@ final class AuditTable
 
     private const MAX_TEXT = 100;
 
+    /** filters[q]: the search box, one text matched anywhere in any cell of a row (0.6.0). */
+    public const SEARCH = 'q';
+
     /** @param list<string> $columns @return array<string, string> c0, c1, ... => label */
     public static function keys(array $columns): array
     {
@@ -85,12 +88,16 @@ final class AuditTable
                 $out[$key] = $text;
             }
         }
+        $q = $raw[self::SEARCH] ?? null;
+        if (is_scalar($q) && ($text = mb_substr(trim((string) $q), 0, self::MAX_TEXT)) !== '') {
+            $out[self::SEARCH] = $text;
+        }
         return $out;
     }
 
     /**
      * Rows matching every filter: a choice list matches the exact value, a text matches anywhere
-     * in the cell, case-insensitive.
+     * in the cell, case-insensitive; the search box (filters[q]) anywhere in any cell.
      *
      * @param list<list<scalar|null>> $rows
      * @param array<string, string|list<string>> $filters cleaned
@@ -104,10 +111,14 @@ final class AuditTable
                 $tests[(int) $m[1]] = $value;
             }
         }
-        if ($tests === []) {
+        $q = is_string($filters[self::SEARCH] ?? null) ? $filters[self::SEARCH] : '';
+        if ($tests === [] && $q === '') {
             return array_values($rows);
         }
-        return array_values(array_filter($rows, static function (array $row) use ($tests): bool {
+        return array_values(array_filter($rows, static function (array $row) use ($tests, $q): bool {
+            if ($q !== '' && array_filter($row, static fn($cell): bool => mb_stripos((string) $cell, $q) !== false) === []) {
+                return false;
+            }
             foreach ($tests as $i => $want) {
                 $cell = trim((string) ($row[$i] ?? ''));
                 if (is_array($want) ? !in_array($cell, $want, true) : mb_stripos($cell, $want) === false) {
@@ -253,7 +264,8 @@ final class AuditTable
             'formatters'        => $formatters,
             'columns_values'    => $choices,
             'entries'           => $entries,
-            'filters'           => $filters,
+            // The search box lives outside GLPI's table; its key is no column filter.
+            'filters'           => array_diff_key($filters, [self::SEARCH => true]),
             'total_number'      => count($section['rows']),
             'filtered_number'   => count($rows),
             'start'             => $start,

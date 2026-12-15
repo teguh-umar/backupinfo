@@ -1,10 +1,10 @@
 # Backup Info: backup status on GLPI assets (Vinchin first)
 
-Date: 2026-10-28 · Plugin `backupinfo` (PGN GLPI Suite) · Status: design, awaiting user approval
+Date: 2026-10-28 · Plugin `backupinfo` (GLPI plugin suite) · Status: design, awaiting user approval
 
 ## Intent
 
-The DCOC team runs a Python backup-monitoring app for daily operations: coverage, per-source recap,
+The ICT team runs a Python backup-monitoring app for daily operations: coverage, per-source recap,
 policy compliance, expired snapshots, exports. It has no API. **GLPI is the single source of truth for
 assets**, so backup status has to live on the asset in GLPI, where it can be searched, filtered and
 reported like any other attribute. This plugin does that. It does **not** copy the Python dashboards.
@@ -121,7 +121,7 @@ Coverage = Protected mandatory assets / all mandatory assets.
 - **Asset tab "Backup"** on Computer: status badge, last backup (with age), source, kind, job, restore points, size,
   flags, mandatory yes/no, last sync time. Visible with `plugin_backupinfo_view` READ.
 - **Search options** on Computer for backup status and last backup time, so core search and saved searches can filter.
-- **Setup section** (shared PGN Suite settings page): connections, RPO, Fields mapping, policy mode, sync now.
+- **Setup section** (shared ICT Tools settings page): connections, RPO, Fields mapping, policy mode, sync now.
 - **Coverage page** in the Tools ICT menu: coverage figure, mandatory assets without backup, unmatched objects.
   Plain tables, no charts.
 

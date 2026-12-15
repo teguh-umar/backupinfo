@@ -143,17 +143,57 @@ class RestoreTest extends CommonDBTM
      */
     public static function importVerification(array $input): bool
     {
+        return self::importVerificationId($input) > 0;
+    }
+
+    /** importVerification(), giving the new record's id; 0 when not added (already imported, bad input). */
+    public static function importVerificationId(array $input): int
+    {
         if (!in_array($input['source'] ?? '', self::IMPORTED_SOURCES, true)) {
-            return false;
+            return 0;
         }
         if (countElementsInTable(self::TABLE, ['source' => $input['source'], 'source_ref' => $input['source_ref']]) > 0) {
-            return false;
+            return 0;
         }
         self::$importing = true;
         try {
-            return (bool) (new self())->add($input);
+            return (int) (new self())->add($input);
         } finally {
             self::$importing = false;
+        }
+    }
+
+    /**
+     * An imported test of the same Computer, day and method (the same verification read another
+     * way, e.g. the restore-point import), or 0. Its evidence is attached there instead.
+     */
+    public static function findImported(string $source, int $computerId, string $date, string $method): int
+    {
+        global $DB;
+
+        foreach ($DB->request([
+            'SELECT' => ['id'],
+            'FROM'   => self::TABLE,
+            'WHERE'  => ['source' => $source, 'computers_id' => $computerId, 'date' => $date, 'method' => $method],
+            'LIMIT'  => 1,
+        ]) as $row) {
+            return (int) $row['id'];
+        }
+        return 0;
+    }
+
+    /** True when the test already has a Document linked (its evidence). */
+    public static function hasDocument(int $testId): bool
+    {
+        return $testId > 0 && countElementsInTable('glpi_documents_items', ['itemtype' => self::class, 'items_id' => $testId]) > 0;
+    }
+
+    /** Links a Document to a test, once. */
+    public static function attachDocument(int $testId, int $documentId): void
+    {
+        $link = ['documents_id' => $documentId, 'itemtype' => self::class, 'items_id' => $testId];
+        if ($testId > 0 && $documentId > 0 && countElementsInTable('glpi_documents_items', $link) === 0) {
+            (new \Document_Item())->add($link + ['users_id' => (int) Session::getLoginUserID()]);
         }
     }
 

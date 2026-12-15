@@ -91,7 +91,7 @@ $src->items['u-failed'] = [['vm_name' => 'VM-A', 'status' => 'failed', 'error' =
 $store = new MemRunStore();
 $out = (new RunSync())->run(1, $src, $store, $vmToComputer, $jobComputers, 20);
 
-check('first run: 3 new, 1 failed, no errors', $out === ['new' => 3, 'failed' => 1, 'errors' => []], json_encode($out));
+check('first run: 3 new, 1 failed, no errors', $out === ['new' => 3, 'failed' => 1, 'errors' => [], 'detail_error' => ''], json_encode($out));
 check('oldest inserted first (a crash leaves the newest unknown, so the next run refetches)', $store->order === ['u1', 'u-failed', 'u3']);
 check('maxPages passed through', $src->calls[0] === ['runs', 20]);
 check('runItems only for the failed run', array_values(array_filter($src->calls, static fn ($c) => $c[0] === 'items')) === [['items', 'u-failed']]);
@@ -127,8 +127,8 @@ check('runItems empty: job Computers, status failed', $store->rows['1|f1']['item
     ['computers_id' => 11, 'vm_name' => 'VM-A', 'item_status' => 'failed'],
     ['computers_id' => 12, 'vm_name' => 'VM-B', 'item_status' => 'failed'],
 ]);
-check('runItems error: one error line, run stored with its job Computers (JOB-9 has none)', isset($store->rows['1|f2']) && $store->rows['1|f2']['items'] === []
-    && $out['errors'] === ['/jobs/history/f2: code 1 refused']);
+check('runItems error: reported as detail_error, not an error; run stored with its job Computers (JOB-9 has none)', isset($store->rows['1|f2']) && $store->rows['1|f2']['items'] === []
+    && $out['errors'] === [] && $out['detail_error'] === '/jobs/history/f2: code 1 refused');
 check('no alarm match: empty reason, never guessed', $store->rows['1|f1']['reason'] === '');
 $src = new FakeRuns();
 $src->runs = [run('f3', Run::FAILED)];
@@ -144,8 +144,20 @@ $src->runs = [run('r3', Run::FAILED), run('r2', Run::FAILED), run('r1', Run::FAI
 $src->itemErrors = ['r1' => 'code -1 failed', 'r2' => 'code -1 failed', 'r3' => 'code -1 failed'];
 $store = new MemRunStore();
 $out = (new RunSync())->run(1, $src, $store, $vmToComputer, $jobComputers, 20);
-check('detail refused: asked once, then not again this sync', count(array_filter($src->calls, static fn ($c) => $c[0] === 'items')) === 1 && count($out['errors']) === 1);
+check('detail refused: asked once, then not again this sync', count(array_filter($src->calls, static fn ($c) => $c[0] === 'items')) === 1 && $out['errors'] === [] && $out['detail_error'] === 'code -1 failed');
 check('detail refused: all three runs stored with the job Computers', count($store->rows) === 3 && array_column($store->rows['1|r3']['items'], 'computers_id') === [11, 12]);
+
+// --- detail off (refused at an earlier sync): no detail call at all, runs stored with the job's Computers
+$src = new FakeRuns();
+$src->runs = [run('o2', Run::FAILED), run('o1', Run::FAILED)];
+$store = new MemRunStore();
+$out = (new RunSync())->run(1, $src, $store, $vmToComputer, $jobComputers, 20, true);
+check('detail off: no detail call, no error, runs stored with the job Computers', array_filter($src->calls, static fn ($c) => $c[0] === 'items') === [] && $out['errors'] === [] && $out['detail_error'] === ''
+    && count($store->rows) === 2 && array_column($store->rows['1|o1']['items'], 'computers_id') === [11, 12]);
+$cron = (string) file_get_contents(BI_ROOT . '/src/Cron.php');
+check('cron: a refused detail is remembered per connection for 7 days, one info line, not an error line', str_contains($cron, 'public const DETAIL_RETRY_S = 7 * 86400;')
+    && str_contains($cron, "(int) (\$detailOff[(string) \$r['id']] ?? 0) > \$now") && str_contains($cron, "['run_detail_off' => json_encode(\$detailOff)]")
+    && str_contains($cron, 'per-VM run detail not offered by the source'));
 
 // --- duplicate VM names in one run are stored once
 $src = new FakeRuns();

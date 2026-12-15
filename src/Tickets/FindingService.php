@@ -56,7 +56,18 @@ final class FindingService
         $cov     = AuditPage::coverage($computers, $objects, Rpo::fromConfig(), [], $nowS)['rows'];
         $res     = AuditPage::restore($computers, AuditData::restoreTests($list, $today), RestoreInterval::overrides($list),
             RestoreInterval::globalMonths(), $today, $today)['rows'];
-        $signals = ['BCKP-COVERAGE' => [], 'BCKP-RESTORE' => [], 'BCKP-REPEAT' => array_keys(TicketService::openProblems())];
+        $signals = ['BCKP-COVERAGE' => [], 'BCKP-RESTORE' => [], 'BCKP-REPEAT' => array_keys(TicketService::openProblems()), 'BCKP-ALARM' => []];
+        $alarmJobs = \GlpiPlugin\Backupinfo\Cron::alarmJobs();
+        foreach ($objects as $c => $objs) {
+            foreach ($objs as $o) {
+                foreach (explode(',', mb_strtolower((string) ($o['job_name'] ?? ''))) as $job) {
+                    if (isset($alarmJobs[trim($job)])) {
+                        $signals['BCKP-ALARM'][] = (int) $c;
+                        break 2;
+                    }
+                }
+            }
+        }
         foreach ($list as $i => $c) {
             if (($cov[$i][1] ?? 'protected') !== 'protected') {
                 $signals['BCKP-COVERAGE'][] = $c;

@@ -8,7 +8,7 @@ is still discussing 0.6.0. Ask before bumping `setup.php`.
 
 ## 1. Intent
 
-The user's DCOC "Backup & Snapshots" portal has a **Backup summary** tab. The user gave it as the
+The user's ICT "Backup & Snapshots" portal has a **Backup summary** tab. The user gave it as the
 reference, as a GIF (local only, see §5). It answers: **"Across every backup system, what is
 protected, how old is the last backup, how much data is it, and what needs attention?"**
 
@@ -26,7 +26,8 @@ objects page**, and the objects table stays the single table (the user's choice:
 
 ## 2. Goals
 
-1. **Source switch** at the top: **All sources**, then one button per active connection (e.g. "Vinchin A"), using the connection's name. Every card and the table follow the choice.
+1. **Source switch** at the top: **All sources**, then one button per active connection (e.g. "Vinchin
+   ORG"), using the connection's name. Every card and the table follow the choice.
    - A line on the right says when the data was last synced (the oldest `last_sync` among the chosen
      connections) and how many objects are matched to a Computer, e.g. "248 of 271 matched to a
      Computer".
@@ -141,7 +142,8 @@ line.
 - Veeam stores no size, and it does not set `abnormal_chain` or `source_deleted`.
 - This follows the existing **declared gaps** rule. The source declares these as gaps, and the page
   says so instead of showing silent zeros:
-  - Total data, By kind (size) and Largest objects carry the note "Size not reported by: Veeam A";
+  - Total data, By kind (size) and Largest objects carry the note "Size not reported by: Veeam
+    ORG";
   - with only Veeam chosen, those cards show "Not reported by this source";
   - the Needs attention sub-line notes that the abnormal and source-deleted reasons are not checked
     for that source.

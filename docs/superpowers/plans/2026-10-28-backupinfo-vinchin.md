@@ -165,8 +165,8 @@ check('rsa output is 128 bytes base64', strlen(base64_decode(Signer::rsaEncrypt(
   `item_uuid`, name `"<item_name> @ <instance_name>"`; `parseTime(1761600000)`, `parseTime(1761600000000)` and
   `parseTime('2025-10-28 04:20:00')` all equal `1761600000` (Review Focus 1; strings are Vinchin-server local time,
   `Asia/Jakarta`, UTC+7);
-  `parseTime('x')` and `parseTime(null)` → null; flags map; job history: `WEEKLY COPY_VM-APP-HUB` with known
-  `VM-APP-HUB` → that VM, restore/recovery/verify/migrat/mount/instant skipped, status regex
+  `parseTime('x')` and `parseTime(null)` → null; flags map; job history: `WEEKLY COPY_VM-SERVER-04` with known
+  `VM-SERVER-04` → that VM, restore/recovery/verify/migrat/mount/instant skipped, status regex
   `succe|complet|finish|ok|done|成功|完成`. → FAIL → implement → PASS. Commit.
 
 ### Task 7: Matcher

@@ -31,7 +31,8 @@ final class Status
     /**
      * Protected when any object's last backup is within that object's own RPO (its job
      * schedule + grace, or the global RPO; see Rpo). An int is the global RPO.
-     * Objects that exist but report no backup time count as expired, not protected.
+     * An object Rpo does not monitor (one-time job, or set for the Computer) protects as soon as
+     * it has a backup time. Objects that exist but report no backup time count as expired.
      *
      * @param list<array{last_backup: ?int, schedule_hours?: ?int}> $objects
      */
@@ -43,8 +44,9 @@ final class Status
 
         $rpo = Rpo::of($rpo);
         foreach ($objects as $object) {
-            $time = self::time($object);
-            if ($time !== null && ($nowS - $time) <= $rpo->hoursFor($object) * 3600) {
+            $time  = self::time($object);
+            $hours = $rpo->hoursFor($object);
+            if ($time !== null && ($hours === null || ($nowS - $time) <= $hours * 3600)) {
                 return self::PROTECTED;
             }
         }

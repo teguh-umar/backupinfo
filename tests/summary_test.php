@@ -45,12 +45,16 @@ $rpo = new Rpo(26, 24);
 $obj = static fn(array $o): array => $o + ['abnormal_chain' => 0, 'source_deleted' => 0, 'schedule_hours' => null, 'last_backup' => null];
 check('reasons: chain, deleted, expired', Summary::reasons($obj(['abnormal_chain' => 1, 'source_deleted' => 1, 'last_backup' => $at(400 * 86400)]), null, $rpo, $now) === ['chain', 'deleted', 'expired']);
 check('reasons: failed run then expired', Summary::reasons($obj(['last_backup' => $at(10 * 86400)]), ['status' => 'Failed'], $rpo, $now) === ['failed', 'expired']);
+check('reasons: one-time job never expired, a failed run still counts', Summary::reasons($obj(['last_backup' => $at(400 * 86400), 'schedule_hours' => 0]), null, $rpo, $now) === []
+    && Summary::reasons($obj(['last_backup' => $at(400 * 86400), 'schedule_hours' => 0]), ['status' => 'Failed'], $rpo, $now) === ['failed']);
 check('reasons: item status fail counts', Summary::reasons($obj(['last_backup' => $at(3600)]), ['status' => 'success', 'item_status' => 'fail'], $rpo, $now) === ['failed']);
 check('reasons: fresh and success is none', Summary::reasons($obj(['last_backup' => $at(3600)]), ['status' => 'success'], $rpo, $now) === []);
 check('reasons: no backup is never', Summary::reasons($obj([]), null, $rpo, $now) === ['never']);
 check('reasons: schedule RPO not passed', Summary::reasons($obj(['schedule_hours' => 336, 'last_backup' => $at(300 * 3600)]), null, $rpo, $now) === []);
 check('reasons: schedule RPO passed', Summary::reasons($obj(['schedule_hours' => 336, 'last_backup' => $at(400 * 3600)]), null, $rpo, $now) === ['expired']);
-check('reason labels', array_keys(Summary::REASONS) === ['chain', 'deleted', 'failed', 'never', 'expired']);
+check('reason labels', array_keys(Summary::REASONS) === ['chain', 'deleted', 'failed', 'alarm', 'never', 'expired']);
+check('reasons: a job named by a repeating alarm (whole name, case-insensitive)', Summary::reasons($obj(['last_backup' => $at(3600), 'job_name' => 'JOB-A, COPY-A']), null, $rpo, $now, ['copy-a' => 'p']) === ['alarm']
+    && Summary::reasons($obj(['last_backup' => $at(3600), 'job_name' => 'JOB-A']), null, $rpo, $now, ['job-a2' => 'p']) === []);
 
 // --- build
 $row = static fn(array $o): array => $o + [

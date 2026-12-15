@@ -12,8 +12,12 @@ final class RestoreInterval
 {
     public const TABLE      = 'glpi_plugin_backupinfo_restoreintervals';
     public const MAX_MONTHS = 120;
-    /** "due" this many days before the due date */
-    public const DUE_DAYS   = 30;
+    /**
+     * Counted in months, never days (user ruling 2026-12-10): a test passed in 2026-11 with a
+     * 12-month interval is next due in 2027-11, met by a passed test on any day of that month,
+     * overdue from 2027-12. "Due" in the due month and this many months before it.
+     */
+    public const DUE_MONTHS = 1;
 
     public const EXEMPT  = 'exempt';
     public const NONE    = 'none';
@@ -35,15 +39,14 @@ final class RestoreInterval
         if ($due === null) {
             return self::NONE;
         }
-        $today = date('Y-m-d', $nowS);
-        if ($today > $due) {
+        $left = self::monthIndex($due) - self::monthIndex(date('Y-m', $nowS));
+        if ($left < 0) {
             return self::OVERDUE;
         }
-        $daysLeft = (int) ((strtotime($due) - strtotime($today)) / 86400);
-        return $daysLeft <= self::DUE_DAYS ? self::DUE : self::OK;
+        return $left <= self::DUE_MONTHS ? self::DUE : self::OK;
     }
 
-    /** Last test date + months, clamped to the month's end (30 Nov + 3 = 28 Feb); null when exempt or no test. */
+    /** Month of the last passed test + months, as YYYY-MM (2026-11-30 + 3 = 2027-02); null when exempt or no test. */
     public static function nextDue(?string $lastDate, int $months): ?string
     {
         if ($months <= 0 || $lastDate === null) {
@@ -53,9 +56,12 @@ final class RestoreInterval
         if ($d === false || $d->format('Y-m-d') !== substr(trim($lastDate), 0, 10)) {
             return null;
         }
-        $first = $d->modify('first day of this month')->modify("+$months months");
-        $day   = min((int) $d->format('j'), (int) $first->format('t'));
-        return $first->setDate((int) $first->format('Y'), (int) $first->format('n'), $day)->format('Y-m-d');
+        return $d->modify('first day of this month')->modify("+$months months")->format('Y-m');
+    }
+
+    private static function monthIndex(string $ym): int
+    {
+        return (int) substr($ym, 0, 4) * 12 + (int) substr($ym, 5, 2) - 1;
     }
 
     /**

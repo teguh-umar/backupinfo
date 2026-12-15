@@ -10,7 +10,7 @@ namespace GlpiPlugin\Backupinfo;
  */
 final class TableUi
 {
-    /** window.backupinfoTable = {step, query, applyCols, colMenu, bindFilters} */
+    /** window.backupinfoTable = {step, query, applyCols, colMenu, bindFilters, bindSearch} */
     public static function script(): string
     {
         return <<<'JS'
@@ -67,11 +67,18 @@ window.backupinfoTable = window.backupinfoTable || (() => {
         if (st.limit) { q.set("glpilist_limit", st.limit); }
         return q.toString();
     };
+    // The search box's value as a filters[q] pair ("" when empty or no box).
+    const searchPair = (box) => {
+        const v = box ? box.value.trim() : "";
+        return v ? "filters%5Bq%5D=" + encodeURIComponent(v) : "";
+    };
+    const join = (...parts) => parts.filter((p) => p).join("&");
     // The filter row, as GLPI's log_filters.js does it for item tabs, scoped to one container.
-    const bindFilters = ($root, reload) => {
+    // With a search box, every filter-row request keeps its text.
+    const bindFilters = ($root, reload, box) => {
         let timer = null;
-        const changed = () => { clearTimeout(timer); reload($root.find(".filter_row [name^=\"filters[\"]").serialize()); };
-        $root.on("click", ".show_filters", (ev) => { ev.preventDefault(); reload($(ev.currentTarget).hasClass("active") ? "" : "filters[active]=1"); });
+        const changed = () => { clearTimeout(timer); reload(join($root.find(".filter_row [name^=\"filters[\"]").serialize(), searchPair(box))); };
+        $root.on("click", ".show_filters", (ev) => { ev.preventDefault(); reload($(ev.currentTarget).hasClass("active") ? searchPair(box) : join("filters[active]=1", searchPair(box))); });
         $root.on("select2:unselecting", ".filter_row .select2-hidden-accessible", (ev) => {
             if (ev.params && ev.params.args && ev.params.args.originalEvent) { ev.params.args.originalEvent.stopPropagation(); }
         });
@@ -79,9 +86,33 @@ window.backupinfoTable = window.backupinfoTable || (() => {
         $root.on("change", ".filter_row select[name^=\"filters[\"]", changed);
         $root.on("keypress", ".filter_row [name^=\"filters[\"]", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); changed(); } });
     };
-    return {step, query, applyCols, colMenu, bindFilters};
+    // The search box: Enter, or clearing it, reloads with the current filters and the new text.
+    const bindSearch = (box, currentFilters, reload) => {
+        if (!box) { return; }
+        const go = () => {
+            const f = new URLSearchParams(currentFilters() || "");
+            f.delete("filters[q]");
+            reload(join(f.toString(), searchPair(box)));
+        };
+        box.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); go(); } });
+        box.addEventListener("search", go); // the clear (x) of type=search
+        const btn = box.parentElement ? box.parentElement.querySelector("[data-bi-search]") : null;
+        if (btn) { btn.addEventListener("click", go); }
+    };
+    return {step, query, applyCols, colMenu, bindFilters, bindSearch};
 })();
 JS;
+    }
+
+    /** The search box (filters[q], matched in every column): bindSearch() wires it. */
+    public static function searchBox(string $id, string $value = ''): string
+    {
+        $label = __s('Search', 'backupinfo');
+        return '<div class="input-group input-group-sm" style="width: 16rem;">'
+            . '<input type="search" class="form-control" id="' . htmlescape($id) . '" maxlength="100" value="' . htmlescape($value) . '"'
+            . ' placeholder="' . __s('Search all columns', 'backupinfo') . '" aria-label="' . $label . '">'
+            . '<button type="button" class="btn btn-outline-secondary" data-bi-search="1" title="' . $label . '"><i class="ti ti-search"></i></button>'
+            . '</div>';
     }
 
     /** The Columns button and its (filled by colMenu) menu. */

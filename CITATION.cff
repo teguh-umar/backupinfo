@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you reuse this software, please cite it as below."
+title: "Backup Info"
+type: software
+abstract: "Reads backup servers through their REST APIs and shows, per computer, whether it is backed up and how recently, as audit evidence."
+authors:
+  - given-names: Teguh
+    family-names: DHAMAR
+repository-code: "https://github.com/teguh-umar/backupinfo"
+license: GPL-3.0-or-later
+version: "0.5.2"
+date-released: "2026-11-22"
+keywords:
+  - glpi
+  - glpi-plugin
+  - backup
+  - audit

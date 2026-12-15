@@ -172,6 +172,7 @@ function plugin_backupinfo_install()
             `tickets_id` int unsigned NOT NULL DEFAULT 0,
             `problems_id` int unsigned NOT NULL DEFAULT 0,
             `followup_done` tinyint NOT NULL DEFAULT 0,
+            `opens` tinyint NOT NULL DEFAULT 0,
             `date_creation` timestamp NULL DEFAULT NULL,
             PRIMARY KEY (`id`),
             UNIQUE KEY `unicity` (`runs_id`, `computers_id`),
@@ -183,6 +184,11 @@ function plugin_backupinfo_install()
     // 0.4.0-rc3: the optional "Backup succeeded again" follow-up is added once per Incident
     if (!$DB->fieldExists('glpi_plugin_backupinfo_tickets', 'followup_done')) {
         $DB->doQuery("ALTER TABLE `glpi_plugin_backupinfo_tickets` ADD COLUMN `followup_done` tinyint NOT NULL DEFAULT 0 AFTER `problems_id`");
+    }
+
+    // 0.6.0-rc13: the failures that opened an Incident (opens = 1); later ones may raise a Problem
+    if (!$DB->fieldExists('glpi_plugin_backupinfo_tickets', 'opens')) {
+        $DB->doQuery("ALTER TABLE `glpi_plugin_backupinfo_tickets` ADD COLUMN `opens` tinyint NOT NULL DEFAULT 0 AFTER `followup_done`");
     }
 
     // 0.3.0-rc7: daily state of what the backup system only shows "as of now" (targets, platform VMs)
@@ -243,6 +249,17 @@ function plugin_backupinfo_install()
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
     }
 
+    // 0.6.0-rc6: per-Computer RPO override (hours, 0 = not monitored); no row = from the job schedule
+    if (!$DB->tableExists('glpi_plugin_backupinfo_rpooverrides')) {
+        $DB->doQuery("CREATE TABLE `glpi_plugin_backupinfo_rpooverrides` (
+            `id` int unsigned NOT NULL AUTO_INCREMENT,
+            `computers_id` int unsigned NOT NULL DEFAULT 0,
+            `hours` int unsigned NOT NULL DEFAULT 0,
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `unicity` (`computers_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
+    }
+
     // Manual policy: assets expected to be backed up
     if (!$DB->tableExists('glpi_plugin_backupinfo_policies')) {
         $DB->doQuery("CREATE TABLE `glpi_plugin_backupinfo_policies` (
@@ -284,10 +301,17 @@ function plugin_backupinfo_install()
         'restore_interval_months' => 12,
         'tickets_enabled'        => 0,
         'tickets_since'          => '',
-        'problem_count'          => 3,
-        'problem_days'           => 30,
+        'problem_count'          => 3, // unused from 0.6.0-rc12
+        'problem_days'           => 30, // unused from 0.6.0-rc12
         'findings_enabled'       => 0,
-        'followup_on_success'    => 0,
+        'followup_on_success'    => 0, // unused from 0.6.0-rc11 (close_on_success)
+        'close_on_success'       => 1,
+        // 0.6.0-rc13 (user ruling 2026-12-10): Incident after 3 failures of a job in 24 hours,
+        // Problem after 2 more failures within 24 hours after the one that opened it
+        'incident_count'         => 3,
+        'incident_hours'         => 24,
+        'problem_failures'       => 2,
+        'problem_hours'          => 24,
     ];
     $current = Config::getConfigurationValues($ctx, array_keys($defaults));
     $missing = array_diff_key($defaults, $current);

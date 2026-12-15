@@ -1,5 +1,302 @@
 # Changelog — Backup Info (backupinfo)
 
+## 0.6.0 — 2026-12-15
+
+Final release: the tree of 0.6.0-rc18, confirmed by the user on the VM (2026-12-15). The
+rc1 to rc18 entries below are its content. Main changes since 0.5.2:
+- Vinchin verification runs imported as restore tests;
+- tickets: an Incident after 3 failures of a job within 24 hours, follow-ups for later
+  failures, a Problem after 2 more failures within 24 hours, and the Incident solved and
+  closed when the job succeeds again; tickets written by the template's requester;
+- restore-test interval in months, per computer, met by a passed test on any day of the
+  due month;
+- Audit evidence hides deleted Incidents and Problems;
+- a refused per-VM run detail is remembered for 7 days instead of an error every sync;
+- taller capacity bars on the Backup targets page;
+- shared ConfigTab r7 ("Plugin version" box).
+
+## 0.6.0-rc18 — 2026-12-14 (release candidate)
+
+- **Backup targets: capacity bars taller.** The bars on the Backup targets page were too thin
+  to read their percentage (VM, 2026-12-14). They are now as tall as the Summary bar
+  (1.5rem), with a larger, bold label. No other change from rc17.
+## 0.6.0-rc17 — 2026-12-11 (release candidate)
+
+- **Shared ConfigTab r7** (suite commit f871b21, approved by the user 2026-12-11): a "Plugin
+  version" box at the top of the plugin's settings page. Copied by the suite orchestrator,
+  byte-identical to the suite copy. No other change from rc16.
+## 0.6.0-rc16 — 2026-12-11 (release candidate)
+
+- **No more "1 run read error(s)" every sync.** Vinchin refuses the per-VM detail of a run
+  (`/jobs/history/{uuid}`: "code -1 failed"), as it has since 2026-11-05. The refusal is now
+  remembered per connection for 7 days. Until then the detail is not asked for, and failed runs
+  are stored with their job's computers, as before. The sync log shows one information line when
+  it happens ("per-VM run detail not offered by the source ... asked again after <date>"), and
+  backupinfo.log keeps the reason. It is no longer counted as a run read error.
+## 0.6.0-rc15 — 2026-12-10 (release candidate)
+
+- **Restore-test interval in months, never days** (user ruling 2026-12-10). A test passed in
+  2026-11 with a 12-month interval is next due in **2027-11**. A passed test on any day of that
+  month meets it, and it is overdue from 2027-12. "Next due" shows the month (YYYY-MM) on the
+  computer's Backup tab and in Audit evidence, Restore tests. "Due soon" starts one month before
+  the due month (was 30 days before a date). The interval stays per computer (Backup tab,
+  "Restore-test interval (months)"); the Setup value is only the default.
+## 0.6.0-rc14 — 2026-12-10 (release candidate)
+
+- **Audit evidence, Failures: deleted tickets no longer shown.** The Incident and Problem columns
+  showed the tickets Backup Info had opened even after they were deleted by hand (VM, 2026-12-10).
+  They now show only tickets and problems that still exist and are not in the trash. The failure
+  rows stay: they are the evidence. A failure whose Incident was deleted does not open a new one.
+## 0.6.0-rc13 — 2026-12-10 (release candidate)
+
+Ticket rules as the user meant them (ruling 2026-12-10, replacing rc11 and rc12), per computer
+and job, thresholds in Setup > Tickets and findings:
+
+- **Incident**: after 3 failures of a job within 24 hours. Later failures are follow-ups on it.
+  It is solved and closed when a later backup of that job succeeds (on by default).
+- **Problem**: when the Incident's job fails 2 more times within 24 hours after the failure that
+  opened it. The Incident is linked to the computer's open plugin Problem, or to a new one.
+  Backup Info never closes a Problem.
+- The Request and escalation tiers of rc12 are gone. Its table `glpi_plugin_backupinfo_incidents`
+  is no longer created (uninstall still drops it, if an rc12 install made it), and its column
+  `incidents_id` is not used. rc11 and rc12 settings that an install may have stored are unused.
+- New column `opens` on the tickets table: the failures that opened an Incident.
+- Settings `incident_count` (3), `incident_hours` (24), `problem_failures` (2), `problem_hours`
+  (24). `problem_count` and `problem_days` are no longer used.
+- The Incidents of rc10 (one per failed run) are closed when the backup succeeds again, but take no
+  follow-up and never raise a Problem.
+## 0.6.0-rc12 — 2026-12-10 (release candidate)
+
+Tickets in three tiers (user ruling 2026-12-10, correcting rc11), each per computer and job,
+thresholds in Setup > Tickets and findings:
+
+1. **Request** (GLPI ticket type Request): after 3 failures of a job within 24 hours. Later
+   failures are follow-ups on it. It is solved and closed when a later backup of that job
+   succeeds (on by default). This is what rc11 called the Incident.
+2. **Incident**: after 2 closed Requests of a job within 30 days. It lists the Requests, which are
+   linked to it ("Linked to"). Later closed Requests of the job are follow-ups on it. Backup Info
+   never closes an Incident.
+3. **Problem**: after 2 Incidents of a computer within 30 days (was 3 failures in 30 days). Later
+   Incidents are linked to it.
+
+- New table `glpi_plugin_backupinfo_incidents` and column `incidents_id` on the tickets table.
+- New settings `request_count` (3), `request_hours` (24), `escalate_count` (2), `escalate_days`
+  (30), `problem_incidents` (2). The rc11 settings `incident_count` and `incident_hours` are unused; `problem_count` is no longer used.
+- The Incidents of rc10 (one per failed run) are closed when the backup succeeds again, but never
+  count towards an escalated Incident. An open Problem of rc10 takes the new Incidents of its
+  computer.
+- Audit evidence, Failed backups: columns Ticket, Incident and Problem.
+## 0.6.0-rc11 — 2026-12-10 (release candidate)
+
+New Incident rules (user ruling 2026-12-10), after the first rc10 sync opened 21 Incidents,
+nearly all for one job of one computer.
+
+- **One Incident per computer and job, after repeated failures.** An Incident opens only once
+  a job has failed 3 times within 24 hours on a computer that must be backed up (Setup:
+  "Failures before an Incident", "Within (hours)"). It lists those failures and any later one.
+  Isolated failures open nothing.
+- **Later failures are follow-ups.** While that Incident is open, new failures of the same job
+  are added to it as one follow-up per sync, instead of new Incidents.
+- **Closed when the backup succeeds again.** When a later backup of that job succeeds, the
+  Incident gets a solution ("Backup succeeded again at ...") and is closed. This is on by
+  default (Setup: "Solve and close the Incident when a later backup of that job succeeds") and
+  replaces the optional "Backup succeeded again" follow-up, which never closed anything. A
+  Warning run does not close it. Incidents opened by rc10 are closed the same way.
+- **Writer.** Incidents, Problems, follow-ups and solutions are written by the requester user of
+  the Incident template. Before, GLPI wrote the user who ran the sync, e.g. whoever pressed
+  Execute in Automatic actions.
+- **Problems count Incidents.** "Incidents before a Problem" (3 in 30 days by default) counts
+  Incidents, now that one Incident can list several failures.
+## 0.6.0-rc10 — 2026-12-10 (release candidate)
+
+Fixes from the VM sync log of 2026-12-10 10:56, which also showed that one VM still had
+no imported restore test.
+
+- **Tickets were never created (bug since 2026-11-10, commit 70ed62d).** `TicketInput::split()`
+  returns the keys `add` and `technicians`, but `TicketService` read the result by position, so
+  `Ticket::add()` and `Problem::add()` received null. The log line was "Tickets:
+  CommonDBTM::add(): Argument #1 ($input) must be of type array, null given". Both calls now read
+  the keys, and a test checks this.
+- **Verification-run import, always logged:** every sync now writes one line: runs found, runs not
+  read yet, reports read (and how many were blank), verified objects that are not a Computer
+  that must be backed up, restore tests imported, PDFs. Before, a sync that found nothing wrote
+  nothing.
+- **Verification-run import, read again until in scope:** a run with a verified object that is
+  not (yet) a Computer that must be backed up is read again at later syncs, until 30 days after
+  the run ended. Before, such a run was marked as read at once, so a Computer set to "must be
+  backed up" afterwards never got its test. The list of runs already read starts afresh under a
+  new setting name (`verify_runs_read`), so the runs read by rc7 to rc9 are read once more. A test
+  that already has its PDF gets no second copy.
+## 0.6.0-rc9 — 2026-12-10 (release candidate)
+
+- **Fix:** the Backup targets page stopped with "Call to a member function request() on null"
+  (VM, 2026-12-10). GLPI 11 runs a front file inside a function, so `$DB` has to be declared
+  `global` there, as the other pages do; `front/targets.php` now does. A new test checks every
+  front file that uses `$DB`.
+## 0.6.0-rc8 — 2026-12-10 (release candidate)
+
+The user found 46,782 rows in section 7 of the Audit evidence for one month (2026-12-10). Nearly
+all were one system alarm repeated: "Failed to delete time point ... Restore point is in use".
+Vinchin raises it again at every retention attempt. The user also asked for Backup targets as
+their own tab, next to Backup objects.
+
+- **Backup targets tab:** a new page (`front/targets.php`), right after Backup objects in the
+  menu, replaces section 8 of the Audit evidence. Its cards show the number of targets, total
+  capacity, use, targets near full and targets offline. One usage bar per target shows its
+  growth over 30 days and an estimate of when it will be full: amber from 80 % or full within
+  60 days, red from 90 % or full within 30 days. The full table follows, with Excel and CSV
+  export. The data comes from the daily snapshots, as before; the brand gaps note (tape over
+  Veeam REST) comes along.
+- **Section 8 is now "Repeated alarms":** the period's system alarms, one row per pattern.
+  Alarms whose text differs only by times and numbers count as one pattern. Each row shows the
+  number of alarms, how many are still pending, first and last time, newest status and the
+  newest alarm. Section 7 still lists every alarm, as the population, and its export is
+  unchanged.
+- **Alarm status follows Vinchin:** a system alarm read again by the sync now takes its newest
+  status, for example Solved. The first status is kept as `status_was`, and `status_at` says
+  when the change was read. Every other event stays as it was first stored. Solving the cause and
+  the alarm in Vinchin is the way to clear it; Backup Info does not write to Vinchin.
+- **Repeating alarm:** an alarm pattern counts as repeating when it is still pending, has come for
+  at least 7 days, and came again within the last 2 days. Once per sync, the plugin looks at the
+  last 14 days of alarms and stores the backup jobs that a repeating pattern names (whole job
+  names) in `alarm_jobs`. These jobs show as "Repeated alarm" under Needs attention in the Backup
+  summary. They also raise the new Risk Register finding `BCKP-ALARM` (Medium) for their
+  Computers, and the finding clears when the alarm stops or is solved.
+- **Probe:** the new card "alarm status filter (/alarm/system)" tries `solved=0`, `solved=1`,
+  `is_solved=0`, `solved_status=0` and `status=0`. For each it shows the total and the statuses
+  of the first 50 rows, to learn whether Vinchin can list only pending alarms. With such a filter,
+  a later version can follow older pending alarms too. Without one, a status is followed only
+  while the alarm is in the sync's read window (one day back from the newest stored alarm).
+## 0.6.0-rc7 — 2026-12-10 (release candidate)
+
+Vinchin Data Verification jobs now become restore tests, with the job's report attached as a PDF
+(user, 2026-12-10). A verification job boots a VM from its backup and checks the screenshot,
+the network and the heartbeat. The rc5/rc6 probe on the VM showed that the report endpoint wants
+the run's numeric `job_uuid` as `history_id`. It also showed that the report holds every
+verified object's checks and an embedded boot screenshot (JPEG). `object_list` still answers
+HTTP 500 and is not used.
+
+- **Import:** after each sync, the plugin lists the verification jobs (`/jobs`), then reads the
+  newest 5 finished runs of each through `/jobs/history`'s `job_name` filter. For each run it
+  reads the report once, with GET (the POST would mail it). It reads at most 10 reports per
+  sync and remembers runs already read in the setting `verify_runs_seen`. A report that is still
+  blank two days after its run ended is given up.
+- **Restore tests:** one record per verified object whose name is a Computer that must be backed
+  up (user choice). The object's name is matched to the name of the Computer's backup object or
+  of the Computer itself.
+  - Result: `pass` when all checks pass, `fail` when all fail, `partial` otherwise. A check that
+    says "Skip" is not counted.
+  - The comment names the job, the run, every check and the restore point that was verified.
+  - Records are read-only, like the other imported ones; `source_ref` is `vrun:<run>:<object>`.
+  - When the restore-point import already made a record for the same Computer and day, the PDF
+    is attached to that record and no second record is made.
+- **PDF evidence:** the plugin builds the PDF from the parsed report: run summary, each object's
+  checks, and one page per screenshot. It is a GLPI Document in the test's entity, linked to each
+  test of the run, so it shows on the Documents tab. The report's linked images (logos on the
+  vendor's web site) are never fetched.
+- **Probe:** the verification-report card now has `parsed`, which shows what the import reads
+  from that report (summary, objects, number of screenshots).
+
+## 0.6.0-rc6 — 2026-12-10 (release candidate)
+
+Backups that run only once no longer raise an RPO alarm (user, 2026-12-10, mainly
+development servers). Before, a VM backed up only by a one-time or manual job had no schedule,
+so the global RPO (26 h by default) applied and the VM turned Expired after a day.
+
+- **Automatic:** a Vinchin job with `time_strategy_backup_type` "oncetime" or "manual" has no
+  schedule by design. An object whose jobs are all one-time or manual now gets
+  `schedule_hours = 0` ("no schedule"), and its RPO shows "not monitored (one-time or manual
+  job)". If the object also has a scheduled job, that schedule applies. If one of its jobs is
+  unknown, the global RPO still applies, because the unknown job may be the scheduled one.
+  The probe no longer reports these jobs as an error line.
+- **Per computer:** the Backup section of a Computer has a new field, "RPO for this computer"
+  (hours). Blank means the job schedule applies, 0 means not monitored, and any other value
+  replaces the limit. Only users with the plugin's config right can change it. The values are
+  stored in the new table `glpi_plugin_backupinfo_rpooverrides`, which the plugin creates on
+  upgrade and drops on uninstall.
+- **Effect:** an object that is not monitored counts as Protected as soon as it has a backup,
+  however old. It never counts as Expired, and the summary never lists it as "Older than RPO".
+  A failed run, an abnormal chain or no backup at all are still reported. The coverage counts
+  in `Api::coverage()` follow the same rule; the Api keys and REVISION are unchanged.
+
+## 0.6.0-rc5 — 2026-12-10 (release candidate)
+
+The verification-report probe compares every run id instead of stopping at the first answer
+(VM probe, 2026-12-10). On the VM, the report endpoint accepted `history_uuid` and returned a
+blank template ("Total Objects: 0", "Time: -- [Unknown]"), so an answer alone does not prove
+that the id is right.
+
+- **Every id gets a card:** the probe asks for the report with each id the run carries
+  (`history_id`, `job_uuid`, `history_uuid`, `id`) and shows one summary card for each. A
+  refused id is one error line, and the probe still tries the other ids.
+- **Blank reports flagged:** each card has `empty: true` when the report is the blank template
+  (no objects, or an unknown run time). The id whose card says `empty: false` is the one to use.
+- **Object list:** `/verification/job/{uuid}/object_list` now gets the job's task uuid. The probe
+  looks it up in `/jobs` by the exact job name. Before, it used the run number from
+  `/jobs/history`, and the VM answered HTTP 500.
+
+## 0.6.0-rc4 — 2026-12-10 (release candidate)
+
+The verification-report probe is easier to point at a run (VM probe, 2026-12-10). On the VM, no
+Data Verification run was among the newest 300 runs, because backups every two hours push an
+older verification out of that range.
+
+- **Second search:** when the newest runs hold no verification, the probe now looks for
+  verification jobs in the job list (`/jobs`). It also reads `business_type.text` and accepts
+  "validation" as well as "verification". It then fetches the newest run of each job through
+  the `job_name` filter of `/jobs/history`. The jobs it found are shown raw.
+- **history_id order:** the probe now tries the run's numeric `job_uuid` first, which counts
+  up per run in `/jobs/history`. Then it tries `history_uuid` and `id`. The card title names
+  the field that answered.
+- **object_list:** it uses the job list's task uuid when the run was found through the job list.
+- Still read-only: the report's POST (mail) is never called and `send_flag` is never sent.
+  No database change.
+
+## 0.6.0-rc3 — 2026-12-10 (release candidate)
+
+- **Fix: the Vinchin job-history fallback matched short Computer names inside longer words.**
+  A user probe on 2026-12-10 showed the problem: a two-letter Computer name was found inside
+  "...WEBSITE", and a short name inside "VM-<name>-HUB".
+  - Scope: the sync uses this fallback only when the backup object list is refused. The Probe
+    page always shows it.
+  - Now a name matches only when it stands whole. A letter, digit or `-` next to it continues
+    the name. Spaces, `_` and brackets separate it.
+- No database change.
+
+## 0.6.0-rc2 — 2026-12-10 (release candidate)
+
+- The suite's shared settings page `lib/pgnsuite/ConfigTab.php` moves to **revision r6**. The
+  file is a byte-identical copy of the suite's canonical file. r6 lists the ConfigTab revision
+  each suite plugin carries; the hook, the public methods and `CONTRACT_VERSION` 1 are unchanged.
+- This is a packaging fix. The 0.6.0-rc1 zip already carried this r6 file from the working
+  tree, but commit and tag `v0.6.0-rc1` did not. From rc2 on, the zip matches its tag.
+- Otherwise the same code as 0.6.0-rc1. No database change.
+
+- **Public API for other plugins: `GlpiPlugin\Backupinfo\Api`, REVISION 1** (user approval
+  2026-12-10). It was agreed with grcbridge, which feeds grcmanager. It works without a session
+  and never throws; a failure returns `ok = false` and a short error.
+  - `coverage(?entityIds)`: mandatory, protected, expired and none, with Backup Info's own scope
+    and RPO rule.
+  - `backupObjects(?entityIds)`: one row per backup object and job, Backup jobs only. Copies and
+    objects deleted on the backup server are left out. Row fields:
+    - `last_success` and `last_attempt`.
+    - `last_result`: always one of the strings `success`, `warning`, `failed` or `unknown`.
+    - `failed`: the broken-chain flag.
+    - `computers_id`, and `entities_id` (null for an object without a Computer).
+  - Both return `synced_at` (oldest sync of the active connections) and `sync_ok` (all ok).
+  - REVISION only goes up and keys are never removed. `Policy`, `Rpo` and
+    `Sync\DbObjectStore` are unchanged, and they are internal.
+- **Probe: Vinchin data verification report.** Sample audit endpoints now also reads, read-only,
+  the newest Data Verification run, its objects and its report (`/verification/job/report`). It
+  shows a summary: size, images, and a text excerpt. This prepares attaching the report to
+  restore tests as evidence.
+- **Search box** on Backup objects, Audit evidence and Restore tests. One text is matched in
+  every column, and combines with the column filters, sort and pages.
+  - Backup objects: the Excel export follows the search too.
+  - Audit evidence: the exports stay complete.
+  - Restore tests: the box uses GLPI's own "Items seen" criterion.
+- No database change.
+
 ## 0.5.2 — 2026-11-15
 
 Final release: the tree of 0.5.2-rc1, which the user tested on the VM (2026-11-15). The test
@@ -71,7 +368,7 @@ below are its content. The user manual (Copilot, reviewed by the orchestrator) c
   A copy is now its own row, keyed by item and job. VM rows are still merged by name.
 - **New columns Type and Storage** on Backup objects and in the Excel export, after Job:
   - **Type**: Backup or Copy, from Vinchin's task type. A VM row lists every type it merges.
-  - **Storage**: where the backup is written, as "name (type)", e.g. "Tape_Group_3 (Tape)".
+  - **Storage**: where the backup is written, as "name (type)", e.g. "Weekly_1_Year_DCI_3 (Tape)".
     The API gives no storage on an item or a job. So the sync reads the storage list
     (`GET /storages`) and asks the backup-object list once per storage (`storage_uuid` filter),
     with type names from the API documentation (6 NFS, 7 CIFS, 10 Tape, ...). A copy job still
@@ -429,7 +726,7 @@ rc9 checked on the VM: wrench, Setup, RPO 360 h for VM-TEST-02 with a search, as
 
 ## 0.2.0-rc9 — 2026-11-03 (release candidate)
 
-- Setup > Plugins: the wrench opens the PGN Suite settings page on Backup Info's section
+- Setup > Plugins: the wrench opens the ICT Tools settings page on Backup Info's section
   (`config_page`, user 2026-11-03).
 - Manual and one-time Vinchin jobs are named as such in the sync log and Probe ("manual job,
   no schedule (global RPO used)") instead of "schedule not understood"; their rows show
@@ -491,7 +788,7 @@ job and archive sections; the GET /jobs/{ID} section is out of date):
 
 From the first Probe run on the VM (rc2):
 - **Connections are managed in Setup**: list, add, edit and delete inside Backup Info's section
-  of the PGN Suite settings page. The "Connections" entry is gone from the Tools ICT menu; old
+  of the ICT Tools settings page. The "Connections" entry is gone from the Tools ICT menu; old
   `connection.php` / `connection.form.php` links forward to that section.
 - Vinchin's `"ip": "--"` (and `-`, `N/A`) is read as "no IP", so it never takes part in matching.
 - Probe's job-history sample is the newest rows (`sort=start_time`, `order=desc`, one retry
@@ -527,7 +824,7 @@ Backup status from Vinchin on GLPI Computers. Spec:
   list; **Coverage** page in Tools ICT.
 - **Backup** section in the shared Tools ICT asset tab (order 100); search options 8370–8372 on
   Computer.
-- **Setup** section on the PGN Suite settings page: connections, RPO (1–720 h), policy mode,
+- **Setup** section on the ICT Tools settings page: connections, RPO (1–720 h), policy mode,
   Fields mapping, Sync now.
 - **Probe** page (config UPDATE): a read-only five-row sample per endpoint from one connection,
   showing the raw rows (credentials masked), the plugin's reading and the match result.

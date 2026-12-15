@@ -1,6 +1,6 @@
 # Backup Info (backupinfo)
 
-Backup Info is a GLPI 11 plugin that gives an overview of your backup systems and turns them into audit evidence. It belongs to the PGN GLPI Suite.
+Backup Info is a GLPI 11 plugin that gives an overview of your backup systems and turns them into audit evidence. It is part of a suite of GLPI plugins that share the ICT Tools menu sector.
 
 The plugin reads your backup servers through their REST APIs and stores what it reads in GLPI. It then shows, per Computer, whether each machine is backed up and whether its backups are fresh and successful. It never changes anything on a backup server: login and logout are the only requests that are not reads.
 
@@ -37,7 +37,7 @@ All sources share common data shapes: object, run, event and target. More backup
   - coverage, failures, restore tests, activity and storage targets for a chosen period;
   - an Excel export of the whole evidence pack.
 - **Restore tests**: record restore tests with documents as evidence. A restore interval flags Computers without a recent passed test.
-- **Computer tab**: a Backup section on the shared PGN Suite asset tab, plus search options on Computer.
+- **Computer tab**: a Backup section on the shared ICT Tools asset tab, plus search options on Computer.
 - **Tickets and findings**: off until switched on.
   - One Incident per failed backup.
   - A Problem for repeated failures.
@@ -54,7 +54,7 @@ All sources share common data shapes: object, run, event and target. More backup
 - A read-only API account on each backup server.
 - Optional:
   - the **Fields** plugin, to write backup status and backup media to Computer fields;
-  - the **Risk Register** plugin (PGN GLPI Suite), for findings.
+  - the **Risk Register** plugin of the same suite, for findings.
 
 ## Installation
 
@@ -66,7 +66,7 @@ All sources share common data shapes: object, run, event and target. More backup
    - view;
    - reports;
    - restore tests.
-5. Add a connection in **Setup > General > PGN Suite > Backup Info** (or click the wrench in Setup > Plugins).
+5. Add a connection in **Setup > ICT Tools > Backup Info** (or click the wrench in Setup > Plugins).
 6. Run **Probe** to check the connection, then let the scheduled sync run, or start it manually.
 
 Upgrading: extract the new zip over the old folder, then open Setup > Plugins and run the upgrade if GLPI asks for one. The changelog states any database change.
@@ -113,6 +113,43 @@ python -I tools/build_zip.py
 
 The zip is built from an allowlist of runtime files only.
 
-## License
+### API for other plugins
 
-GPL-3.0-or-later.
+Other plugins read Backup Info only through `GlpiPlugin\Backupinfo\Api`, never through its tables
+or internal classes. The API is session-free, never throws, and is versioned by `Api::REVISION`:
+keys are only added. Check `class_exists(Api::class) && Api::REVISION >= 1` before calling.
+REVISION 1 offers `coverage()` and `backupObjects()`; the docblocks in `src/Api.php` hold the contract.
+
+## Rights
+
+| Right | Name in the profile |
+|---|---|
+| `plugin_backupinfo_config` | see **Administration > Profiles**, tab of this plugin |
+| `plugin_backupinfo_report` | see **Administration > Profiles**, tab of this plugin |
+| `plugin_backupinfo_restoretest` | see **Administration > Profiles**, tab of this plugin |
+| `plugin_backupinfo_view` | see **Administration > Profiles**, tab of this plugin |
+
+Users only see rows of the entities they can access.
+
+## Automatic actions
+
+| Action | Default frequency |
+|---|---|
+| `Sync` | hourly |
+
+They can be switched off or rescheduled in **Setup > Automatic actions**.
+
+## Data it stores
+
+`glpi_plugin_backupinfo_connections`, `glpi_plugin_backupinfo_events`, `glpi_plugin_backupinfo_objects`, `glpi_plugin_backupinfo_policies`, `glpi_plugin_backupinfo_restoreintervals`, `glpi_plugin_backupinfo_restoretests`, `glpi_plugin_backupinfo_runs`, `glpi_plugin_backupinfo_runs_items`, `glpi_plugin_backupinfo_snapshots`, `glpi_plugin_backupinfo_tickets`.
+
+Uninstall removes these tables, with the plugin's rights, automatic actions and settings.
+
+## Contributing
+
+Rules for contributors: [CHARTER.md](CHARTER.md) and [AGENTS.md](AGENTS.md).
+
+## Licence
+
+GPL-3.0-or-later, author Teguh DHAMAR. See [LICENSE](LICENSE) and [NOTICE](NOTICE). To cite this plugin, see
+[CITATION.cff](CITATION.cff).

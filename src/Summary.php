@@ -3,7 +3,7 @@
 namespace GlpiPlugin\Backupinfo;
 
 /**
- * Backup summary cards on the Backup objects page (spec 2026-11-11, the user's DCOC "Backup
+ * Backup summary cards on the Backup objects page (spec 2026-11-11, the user's ICT "Backup
  * summary" tab): counts, last backup age, by kind, needs attention, largest objects. Pure: the
  * page passes the rows the user can see, their newest runs, the RPO and "now".
  */
@@ -23,6 +23,7 @@ final class Summary
         'chain'   => 'Broken chain',
         'deleted' => 'Source deleted',
         'failed'  => 'Last run failed',
+        'alarm'   => 'Repeated alarm',
         'never'   => 'No backup',
         'expired' => 'Older than RPO',
     ];
@@ -92,9 +93,10 @@ final class Summary
      *
      * @param array<string, mixed> $object objects row
      * @param array<string, mixed>|null $run its newest stored run (ObjectsView::lastRuns())
+     * @param array<string, string> $alarmJobs lowercased job => repeating alarm pattern (AlarmGroups, set by the sync)
      * @return list<string>
      */
-    public static function reasons(array $object, ?array $run, Rpo $rpo, int $nowS): array
+    public static function reasons(array $object, ?array $run, Rpo $rpo, int $nowS, array $alarmJobs = []): array
     {
         $age = self::ageSeconds(isset($object['last_backup']) ? (string) $object['last_backup'] : null, $nowS);
         $out = [];
@@ -107,9 +109,17 @@ final class Summary
         if ($run !== null && in_array(ObjectsView::result($run), ['failed', 'fail'], true)) {
             $out[] = 'failed';
         }
+        if ($alarmJobs !== []) {
+            foreach (explode(',', mb_strtolower((string) ($object['job_name'] ?? ''))) as $job) {
+                if (isset($alarmJobs[trim($job)])) {
+                    $out[] = 'alarm';
+                    break;
+                }
+            }
+        }
         if ($age === null) {
             $out[] = 'never';
-        } elseif ($age > $rpo->hoursFor($object) * 3600) {
+        } elseif (($hours = $rpo->hoursFor($object)) !== null && $age > $hours * 3600) {
             $out[] = 'expired';
         }
         return $out;
@@ -124,7 +134,7 @@ final class Summary
      * @param array<int, array<string, string>> $gapsByConnection connection id => Registry::gaps(type)
      * @return array<string, mixed>
      */
-    public static function build(array $objects, array $last, Rpo $rpo, int $nowS, array $gapsByConnection): array
+    public static function build(array $objects, array $last, Rpo $rpo, int $nowS, array $gapsByConnection, array $alarmJobs = []): array
     {
         $m = [
             'count' => 0, 'kinds' => 0, 'sources' => 0, 'fresh' => 0, 'freshPct' => null,
@@ -166,7 +176,7 @@ final class Summary
             if ($bytes > 0) {
                 $sized[] = ['id' => $id, 'name' => (string) $o['name'], 'bytes' => $bytes];
             }
-            $reasons = self::reasons($o, $run, $rpo, $nowS);
+            $reasons = self::reasons($o, $run, $rpo, $nowS, $alarmJobs);
             if ($reasons !== []) {
                 $age = self::ageSeconds(isset($o['last_backup']) ? (string) $o['last_backup'] : null, $nowS);
                 $attention[] = [

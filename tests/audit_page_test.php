@@ -2,7 +2,7 @@
 
 require __DIR__ . '/bootstrap.php';
 
-foreach (['Rpo', 'Status', 'RestoreInterval', 'AuditPeriod', 'AuditPage', 'Csv', 'Source/Event', 'Source/Target', 'Source/Registry', 'Source/Run', 'Source/RunHistorySource', 'Source/PartialFetch', 'Source/ProbeableSource', 'Source/AuditProbeableSource', 'Source/AuditSource', 'Source/BackupObject', 'Source/BackupSource', 'Source/Time', 'Source/VerifyingSource', 'Text', 'Http/Transport', 'Http/CurlTransport', 'Veeam/ApiError', 'Veeam/Client', 'Veeam/EventMapper', 'Veeam/ObjectMapper', 'Veeam/RunMapper', 'Veeam/TargetMapper', 'Veeam/VeeamSource', 'Vinchin/AlarmJoin', 'Vinchin/Signer', 'Vinchin/VerifyMapper', 'Vinchin/VinchinSource', 'Probe'] as $f) {
+foreach (['Rpo', 'Status', 'RestoreInterval', 'AuditPeriod', 'AuditPage', 'Csv', 'Source/Event', 'Source/Target', 'Source/Registry', 'Source/Run', 'Source/RunHistorySource', 'Source/PartialFetch', 'Source/ProbeableSource', 'Source/AuditProbeableSource', 'Source/AuditSource', 'Source/BackupObject', 'Source/BackupSource', 'Source/Time', 'Source/VerifyingSource', 'Source/VerificationRunSource', 'Text', 'Http/Transport', 'Http/CurlTransport', 'Veeam/ApiError', 'Veeam/Client', 'Veeam/EventMapper', 'Veeam/ObjectMapper', 'Veeam/RunMapper', 'Veeam/TargetMapper', 'Veeam/VeeamSource', 'Vinchin/AlarmJoin', 'Vinchin/Signer', 'Vinchin/VerifyMapper', 'Vinchin/VinchinSource', 'Probe'] as $f) {
     require BI_ROOT . "/src/$f.php";
 }
 
@@ -62,7 +62,16 @@ check('population: columns', $s['columns'][0] === 'Computer' && in_array('Run ID
 $s = AuditPage::failures($computers, $runs);
 check('failures: only items that failed (a VM that succeeded in a failed run is not a failure)', count($s['rows']) === 1 && $s['rows'][0][0] === 'SRV-B' && $s['rows'][0][5] === 'Failed to prepare');
 $s = AuditPage::failures($computers, $runs, ['2|12' => ['tickets_id' => 501, 'problems_id' => 0]]);
-check('failures: Incident and Problem of the plugin shown (follow-up evidence)', $s['rows'][0][8] === '#501' && $s['rows'][0][9] === '' && $s['columns'][8] === 'Incident');
+check('failures: Incident and Problem of the plugin shown (follow-up evidence)', $s['rows'][0][8] === '#501' && $s['rows'][0][9] === '' && array_slice($s['columns'], 8) === ['Incident', 'Problem']);
+$s = AuditPage::failures($computers, $runs, ['2|12' => ['tickets_id' => 501, 'problems_id' => 7]]);
+check('failures: the Problem of the Incident shown', $s['rows'][0][9] === '#7');
+// VM 2026-12-10: Incident and Problem deleted by hand were still shown
+$links = ['1|11' => ['tickets_id' => 501, 'problems_id' => 7], '2|12' => ['tickets_id' => 502, 'problems_id' => 7], '3|13' => ['tickets_id' => 503, 'problems_id' => 0]];
+check('tickets: deleted Incident and Problem not shown, a link with neither dropped',
+    AuditPage::liveTickets($links, [502 => true], []) === ['2|12' => ['tickets_id' => 502, 'problems_id' => 0]]);
+check('tickets: live ones kept as they are', AuditPage::liveTickets($links, [501 => true, 502 => true, 503 => true], [7 => true]) === $links);
+check('tickets: the page reads only tickets and problems not in the trash', str_contains((string) file_get_contents(BI_ROOT . '/src/AuditData.php'), "'WHERE' => ['id' => \$chunk, 'is_deleted' => 0]")
+    && str_contains((string) file_get_contents(BI_ROOT . '/src/AuditData.php'), "\$live('glpi_problems'"));
 
 $tests = [
     ['computers_id' => 11, 'date' => '2026-10-15', 'method' => 'vm_restore', 'result' => 'pass', 'source' => 'manual'],
@@ -110,7 +119,7 @@ check('targets: one row per target, every column', count($s['rows']) === 2 && $s
 check('targets: used at period start from the oldest snapshot', $s['rows'][0][$col['Used at period start']] === '9.10TB' && $s['rows'][0][$col['Used']] === '11.52TB' && $s['rows'][1][$col['Used at period start']] === '');
 check('targets: as of the snapshot, named in the note', $s['rows'][0][$col['As of']] === '2026-10-31 23:00:00' && str_contains($s['note'], 'Vinchin A 2026-10-31 23:00:00'));
 check('targets: no snapshot in the period -> says so', AuditPage::targets([], [], [])['rows'] === [] && str_contains(AuditPage::targets([], [], [])['note'], 'No snapshot'));
-check('targets: in the sections list', in_array('targets', AuditPage::SECTIONS, true) && isset(AuditPage::titles()['targets']));
+check('targets: no longer an Audit evidence section (own tab from 0.6.0-rc8)', !in_array('targets', AuditPage::SECTIONS, true) && !isset(AuditPage::titles()['targets']));
 
 // --- withGaps: declared gaps appended to the section note
 $t = ['note' => 'N', 'columns' => [], 'rows' => []];

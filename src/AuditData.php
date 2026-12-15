@@ -63,7 +63,7 @@ final class AuditData
                 RestoreInterval::globalMonths(), substr($from, 0, 10), substr($to, 0, 10)),
             'copies'     => AuditPage::copies($this->computers, $this->objects(), ($this->computers === [] ? [] : $this->events('copy', $from, $to))),
             'activity'   => $this->activity($from, $to, $errors),
-            'targets'    => AuditPage::targets($this->snapshots('target', true), $this->snapshots('target', false), $this->connectionIdNames()),
+            'alarms'     => AuditPage::alarms(AlarmGroups::group($this->events('sysalarm', $from, $to)), min(time(), (int) strtotime($to))),
             default      => throw new \InvalidArgumentException('unknown section'),
         };
         // Declared gaps: each active connection states what it cannot provide for this section.
@@ -210,7 +210,17 @@ final class AuditData
         foreach ($DB->request(['SELECT' => ['runs_id', 'computers_id', 'tickets_id', 'problems_id'], 'FROM' => 'glpi_plugin_backupinfo_tickets']) as $t) {
             $out[$t['runs_id'] . '|' . $t['computers_id']] = ['tickets_id' => (int) $t['tickets_id'], 'problems_id' => (int) $t['problems_id']];
         }
-        return $out;
+        // Only tickets that still exist and are not in the trash (VM 2026-12-10: deleted by hand, still shown)
+        $live = static function (string $table, array $ids) use ($DB): array {
+            $found = [];
+            foreach (array_chunk(array_values(array_unique(array_filter($ids))), 500) as $chunk) {
+                foreach ($DB->request(['SELECT' => ['id'], 'FROM' => $table, 'WHERE' => ['id' => $chunk, 'is_deleted' => 0]]) as $r) {
+                    $found[(int) $r['id']] = true;
+                }
+            }
+            return $found;
+        };
+        return AuditPage::liveTickets($out, $live('glpi_tickets', array_column($out, 'tickets_id')), $live('glpi_problems', array_column($out, 'problems_id')));
     }
 
     /**

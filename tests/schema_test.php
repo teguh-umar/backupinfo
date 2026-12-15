@@ -20,10 +20,12 @@ $tables = [
     'glpi_plugin_backupinfo_restoretests' => ['id', 'entities_id', 'is_recursive', 'computers_id', 'date', 'method', 'result',
         'rto_minutes', 'users_id', 'source', 'source_ref', 'comment', 'date_creation', 'date_mod'],
     'glpi_plugin_backupinfo_restoreintervals' => ['id', 'computers_id', 'months'],
+    // 0.6.0-rc6: per-Computer RPO override
+    'glpi_plugin_backupinfo_rpooverrides' => ['id', 'computers_id', 'hours'],
     // 0.3.0-rc5: copy runs, job/system logs and system alarms kept after Vinchin purges them
     'glpi_plugin_backupinfo_events' => ['id', 'connections_id', 'kind', 'event_time', 'fingerprint', 'data', 'date_creation'],
     'glpi_plugin_backupinfo_snapshots' => ['id', 'connections_id', 'kind', 'snap_date', 'taken_at', 'data'],
-    'glpi_plugin_backupinfo_tickets' => ['id', 'runs_id', 'computers_id', 'tickets_id', 'problems_id', 'followup_done', 'date_creation'],
+    'glpi_plugin_backupinfo_tickets' => ['id', 'runs_id', 'computers_id', 'tickets_id', 'problems_id', 'followup_done', 'opens', 'date_creation'],
 ];
 
 foreach ($tables as $table => $columns) {

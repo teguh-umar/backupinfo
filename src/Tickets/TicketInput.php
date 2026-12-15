@@ -59,6 +59,28 @@ final class TicketInput
     }
 
     /**
+     * The writer of the plugin's tickets, follow-ups and solutions: the template's requester user
+     * (the first, when it names several), 0 when it names none. Without it GLPI writes the user who
+     * ran the sync, e.g. whoever pressed Execute in Automatic actions (VM, 2026-12-10).
+     */
+    public static function writer(array $predefined): int
+    {
+        $raw = $predefined['_users_id_requester'] ?? null;
+        foreach (is_array($raw) ? $raw : [$raw] as $u) {
+            if (is_scalar($u) && (int) $u > 0) {
+                return (int) $u;
+            }
+        }
+        return 0;
+    }
+
+    /** @return array<string, int> the add key that names the writer, none without one */
+    public static function writerInput(int $writer): array
+    {
+        return $writer > 0 ? ['users_id_recipient' => $writer] : [];
+    }
+
+    /**
      * What a template lacks for a ticket somebody will act on (shown by the dry run).
      *
      * @return list<string>

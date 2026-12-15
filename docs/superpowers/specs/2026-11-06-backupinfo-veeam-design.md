@@ -10,7 +10,7 @@ The plugin will be given to **other organisations** that run backup brands other
 must also **prove that its architecture takes a new brand cleanly**. The goal is 10+ brands (see the
 multi-brand goal: common Event and Target shapes, no brand fields in stored evidence). Veeam Backup &
 Replication 13 is the second brand. It is the first one written with **no server to test against**.
-PGN has no Veeam, and there is **no promised feedback channel** from whoever runs it later.
+ORG has no Veeam, and there is **no promised feedback channel** from whoever runs it later.
 
 Veeam users use the plugin exactly as Vinchin users do. Backup Tech looks at backup status on the
 Computer tab and on Coverage. Auditors pull ISO 27001, internal-audit and ICOFR evidence from Audit

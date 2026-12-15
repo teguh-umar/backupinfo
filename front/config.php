@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Save handler for Backup Info's section on the shared PGN Suite settings page, and
+ * Save handler for Backup Info's section on the shared ICT Tools settings page, and
  * "Sync now". Always returns to that section; there is no page of its own.
  * CSRF: checked by the GLPI 11 kernel for every POST (plugin is csrf_compliant).
  */
@@ -59,11 +59,12 @@ if (isset($_POST['dryrun_tickets'])) {
     }
     $lines = array_merge($res['incidents'], $res['problems']);
     Session::addMessageAfterRedirect(htmlescape(sprintf(
-        __('Dry run, nothing written: %1$d incident(s), %2$d problem(s), %3$d link(s) to open problems, %4$d follow-up(s).', 'backupinfo'),
+        __('Dry run, nothing written: %1$d incident(s), %2$d problem(s), %3$d link(s) to open problems, %4$d follow-up(s), %5$d incident(s) closed.', 'backupinfo'),
         count($res['incidents']),
         count($res['problems']),
         $res['links'],
-        $res['followups']
+        $res['followups'],
+        $res['closed']
     )) . ($lines === [] ? '' : '<br>' . implode('<br>', array_map('htmlescape', array_slice($lines, 0, 20)))));
     Html::redirect(ConfigTab::getReturnUrl('backupinfo'));
 }

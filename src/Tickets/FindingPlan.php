@@ -16,6 +16,9 @@ final class FindingPlan
             'Run and record a restore test for each listed Computer.'],
         'BCKP-REPEAT'   => ['Repeated backup failures', 'Computers with a Problem opened by Backup Info for repeated backup failures.', 'High',
             'Work the linked Problem to its root cause.'],
+        // 0.6.0-rc8: one finding instead of thousands of alarm rows (user 2026-12-10)
+        'BCKP-ALARM'    => ['Repeated backup system alarm', 'Computers whose backup job is named by a system alarm that keeps coming and is still pending (Audit evidence, section 8).', 'Medium',
+            'Find the cause in the backup system (for example a restore point still in use), solve it there and solve the alarm: the finding clears at a later sync.'],
     ];
 
     /**

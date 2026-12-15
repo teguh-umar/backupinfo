@@ -6,7 +6,7 @@ use GlpiPlugin\Backupinfo\Source\BackupObject;
 
 /**
  * Fallback mapping from /jobs/history. Vinchin 8/9 reports history per job without a VM name, so known VM
- * names are matched inside job_name (e.g. "WEEKLY COPY_VM-APP-HUB" -> "VM-APP-HUB").
+ * names are matched inside job_name (e.g. "WEEKLY COPY_VM-SERVER-04" -> "VM-SERVER-04").
  */
 final class JobHistoryMapper
 {
@@ -46,7 +46,7 @@ final class JobHistoryMapper
             }
             $vm = null;
             foreach ($names as $n) {
-                if (stripos($job, $n) !== false) {
+                if (self::contains($job, $n)) {
                     $vm = $n;
                     break;
                 }
@@ -69,5 +69,15 @@ final class JobHistoryMapper
             $out[] = new BackupObject($vm, $vm, '', 'vm', $a['job'], $a['time'], $a['count'], '', false, false);
         }
         return $out;
+    }
+
+    /**
+     * $name stands whole in $job: case-insensitive, and not part of a longer name. A letter,
+     * digit or '-' next to it continues the name ("IT" is not in "VM-WEBSITE", "SCADA" not in
+     * "VM-SCADA-HUB"); spaces, '_', brackets and the like separate it ("BACKUP_VM-A (DAILY)").
+     */
+    public static function contains(string $job, string $name): bool
+    {
+        return preg_match('/(?<![\p{L}\p{N}-])' . preg_quote($name, '/') . '(?![\p{L}\p{N}-])/iu', $job) === 1;
     }
 }

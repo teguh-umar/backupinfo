@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Connections are managed in Backup Info's section on the PGN Suite settings page (Setup);
+ * Connections are managed in Backup Info's section on the ICT Tools settings page (Setup);
  * this old list URL forwards there.
  */
 

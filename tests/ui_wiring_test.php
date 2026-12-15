@@ -18,7 +18,7 @@ use GlpiPlugin\Backupinfo\SuiteConfig;
 // Task 12: UI wiring. Source-string checks (OpManager style) plus the pure helpers.
 $read = static fn (string $rel): string => (string) @file_get_contents(BI_ROOT . '/' . $rel);
 
-// ---- Asset tab: a "Backup" section of the shared PGN Suite tab on Computer ----
+// ---- Asset tab: a "Backup" section of the shared ICT Tools tab on Computer ----
 $setup = $read('setup.php');
 check('shared AssetTab loaded only when no other plugin did', (bool) preg_match("/if \\(!class_exists\\(\\\\GlpiPlugin\\\\Pgnsuite\\\\AssetTab::class, false\\)\\) \\{\\s*require_once __DIR__ \\. '\\/lib\\/pgnsuite\\/AssetTab\\.php';/", $setup));
 check('shared AssetTab registered on Computer', str_contains($setup, "\\GlpiPlugin\\Pgnsuite\\AssetTab::register(['Computer']);"));
@@ -229,9 +229,12 @@ check('objects filter is a bordered button group, not nav-pills', str_contains($
 check('src/Api removed', !is_dir(BI_ROOT . '/src/Api'));
 
 // --- 0.4.0 tickets settings
-$t = SuiteConfig::sanitize(['tickets_enabled' => '1', 'findings_enabled' => '0', 'ticket_template' => '5', 'problem_template' => '-2', 'problem_count' => '3', 'problem_days' => '400']);
+$t = SuiteConfig::sanitize(['tickets_enabled' => '1', 'findings_enabled' => '0', 'ticket_template' => '5', 'problem_template' => '-2', 'problem_failures' => '3', 'problem_hours' => '400']);
 check('tickets: switches as 0/1, template ids never negative', $t['values']['tickets_enabled'] === 1 && $t['values']['findings_enabled'] === 0 && $t['values']['ticket_template'] === 5 && $t['values']['problem_template'] === 0);
-check('tickets: problem window out of range refused, the rest kept', !isset($t['values']['problem_days']) && $t['values']['problem_count'] === 3 && count($t['errors']) === 1);
+check('tickets: problem window out of range refused, the rest kept', !isset($t['values']['problem_hours']) && $t['values']['problem_failures'] === 3 && count($t['errors']) === 1);
+$t = SuiteConfig::sanitize(['close_on_success' => '0', 'incident_count' => '3', 'incident_hours' => '169', 'problem_failures' => '2', 'problem_hours' => '0']);
+check('tickets (rc13): close switch 0/1; windows over 168 hours or 0 refused; counts kept', $t['values']['close_on_success'] === 0 && $t['values']['incident_count'] === 3
+    && $t['values']['problem_failures'] === 2 && !isset($t['values']['incident_hours']) && !isset($t['values']['problem_hours']) && count($t['errors']) === 2, json_encode($t));
 $now = strtotime('2026-11-05 10:00:00');
 check('tickets: switching on stores the start time', SuiteConfig::withTicketsSince(['tickets_enabled' => 1], false, $now)['tickets_since'] === '2026-11-05 10:00:00');
 check('tickets: saving while on keeps the start time', !isset(SuiteConfig::withTicketsSince(['tickets_enabled' => 1], true, $now)['tickets_since']));

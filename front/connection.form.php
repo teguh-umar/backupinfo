@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Saves a connection. The form itself is shown in Backup Info's section on the PGN Suite
+ * Saves a connection. The form itself is shown in Backup Info's section on the ICT Tools
  * settings page (Setup); every action returns there. A plain GET (old link, search result)
  * opens that section with the form for this id.
  */

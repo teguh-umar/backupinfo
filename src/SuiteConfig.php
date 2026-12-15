@@ -11,7 +11,7 @@ use Html;
 use Session;
 
 /**
- * Backup Info's section on the shared PGN Suite settings page (hub §5). The forms post to
+ * Backup Info's section on the shared ICT Tools settings page (hub §5). The forms post to
  * front/config.php, which saves and returns here through ConfigTab::getReturnUrl().
  */
 class SuiteConfig
@@ -25,7 +25,7 @@ class SuiteConfig
     private const FIELD_KEYS = ['fields_container', 'fields_status_field', 'fields_media_field', 'fields_mandatory_field'];
 
     /**
-     * Section provider for the shared PGN Suite settings page (pgnsuite_config_section).
+     * Section provider for the shared ICT Tools settings page (pgnsuite_config_section).
      * Returns null when the current user may not see the section.
      */
     public static function section(): ?array
@@ -93,7 +93,7 @@ class SuiteConfig
                 $errors[] = __('The GLPI server addresses must be IP addresses, separated by commas; they were not changed.', 'backupinfo');
             }
         }
-        foreach (['tickets_enabled', 'findings_enabled', 'followup_on_success'] as $key) {
+        foreach (['tickets_enabled', 'findings_enabled', 'close_on_success'] as $key) {
             if (array_key_exists($key, $post)) {
                 $values[$key] = (int) (bool) $post[$key];
             }
@@ -104,8 +104,11 @@ class SuiteConfig
             }
         }
         foreach ([
-            'problem_count' => [1, 50, __('Failures before a Problem must be a whole number from %1$d to %2$d; it was not changed.', 'backupinfo')],
             'problem_days'  => [1, 365, __('The Problem window must be a whole number of days from %1$d to %2$d; it was not changed.', 'backupinfo')],
+            'incident_count'   => [1, 50, __('Failures before an Incident must be a whole number from %1$d to %2$d; it was not changed.', 'backupinfo')],
+            'incident_hours'   => [1, 168, __('The Incident window must be a whole number of hours from %1$d to %2$d; it was not changed.', 'backupinfo')],
+            'problem_failures' => [1, 50, __('Further failures before a Problem must be a whole number from %1$d to %2$d; it was not changed.', 'backupinfo')],
+            'problem_hours'    => [1, 168, __('The Problem window must be a whole number of hours from %1$d to %2$d; it was not changed.', 'backupinfo')],
         ] as $key => [$min, $max, $message]) {
             if (array_key_exists($key, $post)) {
                 $raw = trim((string) $post[$key]);
@@ -433,10 +436,10 @@ class SuiteConfig
     /** 0.4.0: Incidents, Problems and findings (off until switched on). */
     private static function ticketsCard(bool $canedit): void
     {
-        $cfg = Config::getConfigurationValues(self::CONTEXT, ['tickets_enabled', 'tickets_since', 'ticket_template', 'problem_template', 'problem_count', 'problem_days', 'findings_enabled', 'followup_on_success']);
+        $cfg = Config::getConfigurationValues(self::CONTEXT, ['tickets_enabled', 'tickets_since', 'ticket_template', 'problem_template', 'findings_enabled', 'close_on_success', 'incident_count', 'incident_hours', 'problem_failures', 'problem_hours']);
         foreach ([
-            'tickets_enabled'  => __('Open an Incident for each failed backup of a computer that must be backed up, and a Problem for repeated failures', 'backupinfo'),
-            'followup_on_success' => __('Add one follow-up "Backup succeeded again" to the open Incident when a later backup of that computer succeeds (the Incident is not closed)', 'backupinfo'),
+            'tickets_enabled'  => __('Open an Incident per computer and job when the backup of a computer that must be backed up fails repeatedly, and a Problem when it keeps failing', 'backupinfo'),
+            'close_on_success' => __('Solve and close the Incident when a later backup of that job succeeds', 'backupinfo'),
             'findings_enabled' => __('Write Risk Register findings (coverage, restore tests, repeated failures)', 'backupinfo'),
         ] as $key => $label) {
             echo '<div class="mb-3 form-check"><input type="hidden" name="' . $key . '" value="0">';
@@ -451,10 +454,16 @@ class SuiteConfig
         echo '</div><div class="mb-3"><label class="form-label">' . __s('Problem template', 'backupinfo') . '</label>';
         \ProblemTemplate::dropdown(['name' => 'problem_template', 'value' => (int) ($cfg['problem_template'] ?? 0), 'entity' => 0, 'width' => '100%']);
         echo '<div class="form-hint">' . __s('Fill in the templates in Setup > Templates. Their predefined fields are copied into each ticket.', 'backupinfo') . '</div></div>';
-        echo '<div class="row"><div class="col-md-6 mb-3"><label class="form-label" for="backupinfo-pcount">' . __s('Failures before a Problem', 'backupinfo') . '</label>';
-        echo '<input type="number" min="1" max="50" class="form-control" id="backupinfo-pcount" name="problem_count" value="' . (int) ($cfg['problem_count'] ?? 3) . '"' . ($canedit ? '' : ' disabled') . '></div>';
-        echo '<div class="col-md-6 mb-3"><label class="form-label" for="backupinfo-pdays">' . __s('Within (days)', 'backupinfo') . '</label>';
-        echo '<input type="number" min="1" max="365" class="form-control" id="backupinfo-pdays" name="problem_days" value="' . (int) ($cfg['problem_days'] ?? 30) . '"' . ($canedit ? '' : ' disabled') . '></div></div>';
+        $num = static function (string $name, string $label, int $value, int $max) use ($canedit): void {
+            echo '<div class="col-md-6 mb-3"><label class="form-label" for="backupinfo-' . $name . '">' . htmlescape($label) . '</label>';
+            echo '<input type="number" min="1" max="' . $max . '" class="form-control" id="backupinfo-' . $name . '" name="' . $name . '" value="' . $value . '"' . ($canedit ? '' : ' disabled') . '></div>';
+        };
+        echo '<div class="row">';
+        $num('incident_count', __('Incident: failures', 'backupinfo'), (int) ($cfg['incident_count'] ?? 3), 50);
+        $num('incident_hours', __('Within (hours)', 'backupinfo'), (int) ($cfg['incident_hours'] ?? 24), 168);
+        $num('problem_failures', __('Problem: further failures of the Incident', 'backupinfo'), (int) ($cfg['problem_failures'] ?? 2), 50);
+        $num('problem_hours', __('Within (hours) after the Incident opened', 'backupinfo'), (int) ($cfg['problem_hours'] ?? 24), 168);
+        echo '<div class="form-hint mb-3">' . __s('Counted per computer and job. Later failures are follow-ups on the open Incident. The Problem is linked to the Incident; one open Problem per computer. Tickets, follow-ups and solutions are written by the requester user of the Incident template.', 'backupinfo') . '</div></div>';
     }
 
 }

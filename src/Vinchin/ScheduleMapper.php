@@ -11,6 +11,8 @@ namespace GlpiPlugin\Backupinfo\Vinchin;
  *   monthly a 31-flag mask, index 0 = day 1. Flags may be 0/1 or booleans.
  * - frequency: weekly only, "s<N>" = every N weeks, s1-s20; blank = every week.
  * - time_strategy_backup_type: "strategy" (scheduled), "oncetime", "manual" (no schedule).
+ *   A one-time or manual job has no schedule by design: jobHours() gives it NO_SCHEDULE (0),
+ *   and an object whose jobs are all such jobs is not monitored for RPO (see Rpo).
  *
  * The interval is the longest gap between two scheduled runs; with several strategies (full
  * weekly + incremental daily) the shortest wins, since any backup refreshes the last backup.
@@ -21,6 +23,20 @@ final class ScheduleMapper
 {
     /** Highest frequency the API doc allows ("s1-s20"); anything above is unknown. */
     public const MAX_WEEKS = 20;
+
+    /** Jobs that never run on a schedule (time_strategy_backup_type). */
+    public const NO_SCHEDULE_KINDS = ['oncetime', 'manual'];
+    public const NO_SCHEDULE       = 0;
+
+    /** intervalHours(), or NO_SCHEDULE for a one-time or manual job; null = not understood. */
+    public static function jobHours(array $detail): ?int
+    {
+        $kind = $detail['time_strategy_backup_type'] ?? 'strategy';
+        if (is_string($kind) && in_array(strtolower(trim($kind)), self::NO_SCHEDULE_KINDS, true)) {
+            return self::NO_SCHEDULE;
+        }
+        return self::intervalHours($detail);
+    }
 
     public static function intervalHours(array $detail): ?int
     {
@@ -46,6 +62,8 @@ final class ScheduleMapper
 
     /**
      * Shortest known schedule among an object's jobs ("A, B" as ItemMapper joins them).
+     * NO_SCHEDULE only when every job is one-time or manual; a job not looked up or not
+     * understood then makes it unknown (null), since that job may be the scheduled one.
      *
      * @param array<string, int> $byJob lowercased job name => interval hours
      */
@@ -57,14 +75,23 @@ final class ScheduleMapper
         }
         $names = isset($byJob[$whole]) ? [$whole] : array_map('trim', explode(',', $whole));
 
-        $best = null;
+        $best    = null;
+        $once    = false;
+        $unknown = false;
         foreach ($names as $name) {
             $hours = $byJob[$name] ?? null;
-            if ($hours !== null && ($best === null || $hours < $best)) {
+            if ($hours === null) {
+                $unknown = true;
+            } elseif ($hours === self::NO_SCHEDULE) {
+                $once = true;
+            } elseif ($best === null || $hours < $best) {
                 $best = $hours;
             }
         }
-        return $best;
+        if ($best !== null) {
+            return $best;
+        }
+        return $once && !$unknown ? self::NO_SCHEDULE : null;
     }
 
     /** Masks as documented; a list of day numbers (older doc wording) still works. */

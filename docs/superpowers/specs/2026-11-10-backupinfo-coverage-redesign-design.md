@@ -9,7 +9,7 @@ build from this document until the user releases it. The version and branch in Â
 
 The Coverage page answers one question for the ICT team and for auditors: **"Of the VMs that must be
 backed up, how many are safe, and which ones need action now?"** Today the page is a sentence, four
-numbers and a list of at most 200 rows. The user's DCOC "Backup & Snapshots" portal shows the same
+numbers and a list of at most 200 rows. The user's ICT "Backup & Snapshots" portal shows the same
 facts in a far more usable way. The user gave it as the reference, as a GIF (local only, see
 "Constraints").
 
@@ -159,8 +159,8 @@ The environment is shown as a badge. It is derived, never stored in GLPI. The fi
 wins:
 
 1. **Name tokens.** The VM name is split on `-` and `_`, case insensitive.
-   - A token equal to `dev` means **Development** (`dev-app01`, `DEV-DB-01`, `VM-DEV-APP-A1`).
-   - A token equal to `stag` or `stg` means **Staging** (`VM-STAG-WEB`).
+   - A token equal to `dev` means **Development** (`dev-app01`, `DEV-DB-01`, `VM-SERVER-06`).
+   - A token equal to `stag` or `stg` means **Staging** (`VM-SERVER-35`).
    - Whole tokens only, so `device-01` does not match.
    - The keyword lists can be edited in Setup, and those are the defaults.
 2. **IP range (Addressing plugin).** The VM's IP is matched against the ranges in Tools > IP
@@ -180,7 +180,7 @@ wins:
 
 ### 4.7 Look
 
-Use GLPI 11 / Tabler cards, badges and progress bars. It must look native to GLPI, not like the DCOC
+Use GLPI 11 / Tabler cards, badges and progress bars. It must look native to GLPI, not like the ICT
 portal. Colours carry the status: green Protected, amber Expired, red No backup, grey unknown.
 
 ## 5. Constraints

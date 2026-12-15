@@ -36,6 +36,12 @@ class Menu
                 'page'  => '/plugins/backupinfo/front/objects.php',
                 'icon'  => 'ti ti-list-search',
             ];
+            // 0.6.0-rc8: moved here from Audit evidence section 8 (user 2026-12-10)
+            $options['targets'] = [
+                'title' => __('Backup targets', 'backupinfo'),
+                'page'  => '/plugins/backupinfo/front/targets.php',
+                'icon'  => 'ti ti-server-2',
+            ];
         }
         if (Session::haveRight(RightDefinition::RESTORETEST, READ)) {
             $options['restoretests'] = [
@@ -44,7 +50,7 @@ class Menu
                 'icon'  => 'ti ti-restore',
             ];
         }
-        // Connections are not here: they are set in Setup, Backup Info's section of the PGN
+        // Connections are not here: they are set in Setup, Backup Info's section of the ORG
         // Suite settings page (user, 2026-11-02).
         if (Session::haveRight(RightDefinition::CONFIG, UPDATE)) {
             $options['probe'] = [

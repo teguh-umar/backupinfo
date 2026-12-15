@@ -9,7 +9,7 @@ namespace GlpiPlugin\Backupinfo;
 final class SummaryView
 {
     private const AGE_COLORS = ['day' => 'bg-success', 'days3' => 'bg-lime', 'days7' => 'bg-warning', 'older' => 'bg-danger', 'none' => 'bg-secondary'];
-    private const REASON_COLORS = ['chain' => 'bg-danger', 'deleted' => 'bg-danger', 'failed' => 'bg-danger', 'never' => 'bg-danger', 'expired' => 'bg-warning'];
+    private const REASON_COLORS = ['chain' => 'bg-danger', 'deleted' => 'bg-danger', 'failed' => 'bg-danger', 'alarm' => 'bg-warning', 'never' => 'bg-danger', 'expired' => 'bg-warning'];
 
     /**
      * @param array<string, mixed> $model Summary::build()

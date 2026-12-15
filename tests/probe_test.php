@@ -3,7 +3,7 @@
 require __DIR__ . '/bootstrap.php';
 
 foreach ([
-    'Source/BackupObject', 'Source/BackupSource', 'Source/ProbeableSource', 'Source/AuditProbeableSource', 'Source/RunHistorySource', 'Source/AuditSource', 'Source/PartialFetch', 'Source/Registry', 'Source/VerifyingSource',
+    'Source/BackupObject', 'Source/BackupSource', 'Source/ProbeableSource', 'Source/AuditProbeableSource', 'Source/RunHistorySource', 'Source/AuditSource', 'Source/PartialFetch', 'Source/Registry', 'Source/VerifyingSource', 'Source/VerificationRunSource',
     'Vinchin/Signer', 'Http/Transport', 'Http/CurlTransport', 'Vinchin/Client',
     'Vinchin/ItemMapper', 'Vinchin/JobHistoryMapper', 'Vinchin/ScheduleMapper', 'Source/Event', 'Source/Target', 'Vinchin/EventMapper', 'Vinchin/VinchinSource',
     'Matching/AssetLookup', 'Matching/Matcher', 'Rpo', 'Probe',
@@ -245,7 +245,8 @@ $t->queue = [
 $s = (new VinchinSource(new Client('h', $t, 'K'), false, fn() => []))->probe(5);
 check('unknown schedule: one error line naming the job', count($s['errors']) === 1 && str_contains($s['errors'][0], 'J9') && str_contains($s['errors'][0], 'schedule not understood'));
 
-// manual / one-time job: said so, global RPO on the row (orchestrator 2026-11-02)
+// manual / one-time job: no schedule by design, so not monitored for RPO (user 2026-12-10;
+// until 0.6.0-rc5 it used the global RPO and turned Expired after a day)
 $t = new FakeT();
 $t->queue = [
     ok(['total' => 1, 'rows' => [['item_name' => 'VM-M', 'module_type_des' => 'Virtualization', 'last_time' => 1761600000, 'task_name' => 'JM']]]),
@@ -254,10 +255,9 @@ $t->queue = [
     ok(['time_strategy_backup_type' => 'manual', 'time_strategy' => []]),
 ];
 $s = (new VinchinSource(new Client('h', $t, 'K'), false, fn() => []))->probe(5);
-check('manual job: line says manual and global RPO, not "not understood"', count($s['errors']) === 1
-    && str_contains($s['errors'][0], 'JM: manual job, no schedule (global RPO used)'));
-check('manual job: object schedule unknown, so the row label is "(global)"', isset($s['objects'][0]) && $s['objects'][0]->scheduleHours === null
-    && (new \GlpiPlugin\Backupinfo\Rpo(26, 24))->label(['schedule_hours' => $s['objects'][0]->scheduleHours]) === '26 h (global)');
+check('manual job: no error line (no schedule is not a fault)', $s['errors'] === [], json_encode($s['errors']));
+check('manual job: object gets NO_SCHEDULE, row label "not monitored"', isset($s['objects'][0]) && $s['objects'][0]->scheduleHours === 0
+    && (new \GlpiPlugin\Backupinfo\Rpo(26, 24))->label(['schedule_hours' => $s['objects'][0]->scheduleHours]) === 'not monitored (one-time or manual job)');
 
 // 0.5.0-rc4: any error thrown by a source's probe becomes an error line, never a GLPI error page.
 final class ThrowingProbe implements BackupSource, ProbeableSource

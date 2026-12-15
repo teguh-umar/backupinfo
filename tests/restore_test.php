@@ -25,13 +25,16 @@ $cases = [
     [null, 0, 'exempt'],
     ['2020-01-01', 0, 'exempt'],
     [null, 12, 'none'],
-    ['2026-06-01', 12, 'ok'],
-    ['2025-12-01', 12, 'due'],      // due 2026-12-01, within 30 days
-    ['2025-12-05', 12, 'ok'],       // due 2026-12-05: 31 days away
-    ['2025-11-04', 12, 'due'],      // due today: still due, not overdue
-    ['2025-11-03', 12, 'overdue'],  // due yesterday
-    ['2026-08-03', 3, 'overdue'],   // due 2026-11-03
-    ['2026-09-01', 3, 'due'],       // due 2026-12-01
+    // months, never days (user ruling 2026-12-10); now = 2026-11-04
+    ['2026-06-01', 12, 'ok'],       // due 2027-06
+    ['2026-01-15', 12, 'ok'],       // due 2027-01: two months away
+    ['2025-12-01', 12, 'due'],      // due 2026-12: next month
+    ['2025-12-31', 12, 'due'],      // the day in the month does not matter
+    ['2025-11-30', 12, 'due'],      // due 2026-11: this month, any day still meets it
+    ['2025-11-01', 12, 'due'],      // due 2026-11 too: not overdue on 2026-11-04
+    ['2025-10-31', 12, 'overdue'],  // due 2026-10: overdue from 2026-11
+    ['2026-08-31', 3, 'due'],       // due 2026-11
+    ['2026-07-01', 3, 'overdue'],   // due 2026-10
 ];
 foreach ($cases as [$last, $months, $want]) {
     $got = RestoreInterval::status($last, $months, $now);
@@ -40,8 +43,11 @@ foreach ($cases as [$last, $months, $want]) {
 check('status: future-dated test counts as ok', RestoreInterval::status('2026-12-01', 12, $now) === 'ok');
 check('status: garbage date = none', RestoreInterval::status('n/a', 12, $now) === 'none');
 
-check('nextDue: date + months', RestoreInterval::nextDue('2025-11-30', 3) === '2026-02-28');
-check('nextDue: month end clamps (no overflow into March)', RestoreInterval::nextDue('2025-11-30', 3) !== '2026-03-02');
+check('nextDue: month of the test + months, no day', RestoreInterval::nextDue('2025-11-30', 3) === '2026-02' && RestoreInterval::nextDue('2026-11-04', 12) === '2027-11');
+check('nextDue: across the year end', RestoreInterval::nextDue('2026-11-04', 2) === '2027-01');
+check('status: last day of the due month still due, next month overdue', RestoreInterval::status('2025-11-01', 12, strtotime('2026-11-30 23:59:00')) === 'due'
+    && RestoreInterval::status('2025-11-30', 12, strtotime('2026-12-01 00:00:00')) === 'overdue');
+check('asset tab: next due shown as a month', str_contains($read('src/AssetTab.php'), "htmlescape(\$nextDue)") && !str_contains($read('src/AssetTab.php'), 'Html::convDate($nextDue)'));
 check('nextDue: exempt -> null', RestoreInterval::nextDue('2025-11-30', 0) === null);
 check('nextDue: no test -> null', RestoreInterval::nextDue(null, 12) === null);
 
@@ -106,7 +112,7 @@ check('menu: restore tests behind its right', (bool) preg_match("/haveRight\(Rig
 $tab = $read('src/AssetTab.php');
 check('asset tab: restore block with status, next due, add link', str_contains($tab, 'renderRestore(') && str_contains($tab, 'RestoreInterval::status(') && str_contains($tab, 'RestoreInterval::nextDue('));
 check('asset tab: restore block also when no backup object', substr_count($tab, 'self::renderRestore($item);') === 2
-    && (bool) preg_match('/No backup object is matched to this computer\.[^\n]*\n\s*self::renderRestore\(\$item\);/', $tab));
+    && (bool) preg_match('/No backup object is matched to this computer\.[^\n]*\n\s*self::renderRpoForm\(\$id\);\s*self::renderRestore\(\$item\);/', $tab));
 check('asset tab: interval form for config editors only, CSRF via closeForm', str_contains($tab, 'Session::haveRight(RightDefinition::CONFIG, UPDATE)') && str_contains($tab, "'name' => 'set_interval'") && str_contains($tab, 'Html::closeForm();'));
 $cfg = $read('src/SuiteConfig.php');
 check('Setup: restore interval and run retention inputs', str_contains($cfg, 'name="restore_interval_months"') && str_contains($cfg, 'name="run_keep_months"'));

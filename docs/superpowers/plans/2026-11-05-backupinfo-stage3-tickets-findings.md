@@ -73,7 +73,7 @@ Delivery: Claude implements inline, TDD, one commit per task (as for 0.3.0). Eve
 
 ## User answers (2026-11-05)
 
-1. The requester is "Backup Info". 2. The actors are DCOC, Backup Tech and the supplier. 3. Only **Failed** runs open an Incident. 4. One Incident per run × Computer.
+1. The requester is "Backup Info". 2. The actors are ICT, Backup Tech and the supplier. 3. Only **Failed** runs open an Incident. 4. One Incident per run × Computer.
 5. **Requester, groups, supplier and category come from GLPI ticket templates**, not from plugin fields.
 
 ### Templates (replaces the requester, group, category, urgency and impact settings of Task 1)
@@ -81,7 +81,7 @@ Delivery: Claude implements inline, TDD, one commit per task (as for 0.3.0). Eve
 - On install or upgrade, the plugin creates two templates if they are missing, in the root entity and recursive:
   - **"Backup Info - Backup failed"** (TicketTemplate);
   - **"Backup Info - Repeated backup failure"** (ProblemTemplate).
-- The admin fills in their predefined fields in Setup › Templates, the normal GLPI screen: requester "Backup Info", assigned groups DCOC and Backup Tech, the assigned supplier, category, urgency and impact.
+- The admin fills in their predefined fields in Setup › Templates, the normal GLPI screen: requester "Backup Info", assigned groups ICT and Backup Tech, the assigned supplier, category, urgency and impact.
 - The plugin does not create users, groups or suppliers.
 - Setup › Backup Info has two dropdowns. They hold the template ids and default to the two templates above.
 - GLPI 11 does **not** apply a template's predefined fields when a ticket is added through code (`CommonITILObject::enforceReadonlyFields` applies only the read-only ones). So TicketWriter loads `getFromDBWithData()` itself and merges `$tt->predefined` into the add input. The plugin's own keys win: name, content, type, entity, the linked Computer and the template id.

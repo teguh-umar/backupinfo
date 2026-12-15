@@ -13,11 +13,12 @@ use GlpiPlugin\Backupinfo\Source\ProbeableSource;
 use GlpiPlugin\Backupinfo\Source\Run;
 use GlpiPlugin\Backupinfo\Source\RunHistorySource;
 use GlpiPlugin\Backupinfo\Text;
+use GlpiPlugin\Backupinfo\Source\VerificationRunSource;
 use GlpiPlugin\Backupinfo\Source\VerifyingSource;
 use GlpiPlugin\Backupinfo\Vinchin\AlarmJoin;
 use GlpiPlugin\Backupinfo\Vinchin\VerifyMapper;
 
-final class VinchinSource implements BackupSource, ProbeableSource, AuditProbeableSource, PartialFetch, RunHistorySource, AuditSource, VerifyingSource
+final class VinchinSource implements BackupSource, ProbeableSource, AuditProbeableSource, PartialFetch, RunHistorySource, AuditSource, VerifyingSource, VerificationRunSource
 {
     /** true when the last fetch() came from the job-history fallback (recent VM jobs only) */
     private bool $partial = false;
@@ -267,11 +268,10 @@ final class VinchinSource implements BackupSource, ProbeableSource, AuditProbeab
                 $data = $this->client->get(self::JOBS_PATH . '/' . rawurlencode($uuid));
                 $data = is_array($data) ? $data : [];
                 $out['details'][] = ['job_uuid' => $uuid, 'job_name' => $name] + $data;
-                $hours = ScheduleMapper::intervalHours($data);
+                $hours = ScheduleMapper::jobHours($data);
                 $kind  = (string) ($data['time_strategy_backup_type'] ?? 'strategy');
                 if ($hours === null && $kind !== 'strategy') {
-                    // One-time or manual job: no schedule by design, the global RPO applies.
-                    $out['errors'][] = sprintf('job %s: %s job, no schedule (global RPO used)', $name, $kind);
+                    $out['errors'][] = sprintf('job %s: %s job, schedule kind not known (global RPO used)', $name, $kind);
                 } elseif ($hours === null) {
                     // Reported, never guessed: this job's objects use the global RPO.
                     $out['errors'][] = sprintf('job %s: schedule not understood (time_strategy %s)', $name, json_encode($data['time_strategy'] ?? null));
@@ -409,6 +409,7 @@ final class VinchinSource implements BackupSource, ProbeableSource, AuditProbeab
         }
         $sample('/alarm/job', '/alarm/job', $desc, ['alarm_time']);
         $sample('/alarm/system', '/alarm/system', $desc, ['alarm_time']);
+        $this->probeAlarmFilter($out);
         $sample('/logs/job', '/logs/job', $desc, ['op_time']);
         $sample('/logs/system', '/logs/system', $desc, ['create_time', 'op_time']);
         $sample('/backupmanager/report/vm', '/backupmanager/report/vm', []);
@@ -444,6 +445,8 @@ final class VinchinSource implements BackupSource, ProbeableSource, AuditProbeab
             }
         }
 
+        $this->probeVerificationReport($out, $search);
+
         // Copy history (offsite copy, 3-2-1) is per copy or replica job.
         try {
             $copyJob = '';
@@ -463,6 +466,190 @@ final class VinchinSource implements BackupSource, ProbeableSource, AuditProbeab
         }
 
         return $out;
+    }
+
+    /** Runs scanned for the newest Data Verification run (probe only). */
+    public const VERIFY_SCAN = 300;
+
+    /**
+     * Probe of the data verification report (0.6.0 restore evidence, user 2026-12-10). Finds the
+     * newest Data Verification run in /jobs/history, then reads, for that run only: its detail,
+     * the job's verified objects and GET /verification/job/report (HTML, summarized). The
+     * report's history_id is undocumented beyond "historical task unique ID": history_uuid is
+     * tried first, then the row's id fields, and the label names the one that answered.
+     * send_flag is never sent (the POST of the same path mails the report; it is never called).
+     *
+     * @param array{raw: array<string, list<array>>, errors: list<string>} $out
+     */
+    private function probeVerificationReport(array &$out, string $search): void
+    {
+        $isVerify = self::isVerify(...);
+        try {
+            $rows = $this->client->getPaged(
+                self::HISTORY_PATH,
+                ['search' => $search, 'sort' => 'start_time', 'order' => 'desc'],
+                100,
+                self::VERIFY_SCAN,
+                static fn(array $batch): bool => array_filter($batch, $isVerify) !== []
+            );
+        } catch (\RuntimeException $e) {
+            $out['errors'][] = 'verification run (' . self::HISTORY_PATH . '): ' . $e->getMessage();
+            return;
+        }
+        $run = null;
+        foreach ($rows as $row) {
+            if ($isVerify($row)) {
+                $run = $row;
+                break;
+            }
+        }
+        // Backups every few hours push an older verification out of the newest runs (VM probe
+        // 2026-12-10): find the verification jobs in the job list, then that job's own history.
+        $run ??= $this->verificationRunByJob($out, $search, $isVerify);
+        if ($run === null) {
+            $out['errors'][] = '/verification/job/report: skipped, no Data Verification run in the newest '
+                . count($rows) . ' runs' . ($search === '' ? '' : ' matching "' . $search . '"')
+                . ', and none found through the job list';
+            return;
+        }
+        $out['raw']['verification run (' . self::HISTORY_PATH . ', newest Data Verification)'] = [$run];
+
+        $uuid = trim((string) ($run['history_uuid'] ?? ''));
+        if ($uuid !== '') {
+            try {
+                $data = $this->client->get(self::HISTORY_PATH . '/' . rawurlencode($uuid));
+                $list = is_array($data) ? ($data['list'] ?? ($data['rows'] ?? $data)) : [];
+                $out['raw'][self::HISTORY_PATH . '/{uuid} (verification run)'] = is_array($list) && array_is_list($list) ? $list : [$list];
+            } catch (\RuntimeException $e) {
+                $out['errors'][] = $e->getMessage();
+            }
+        }
+
+        // object_list wants the job's task uuid from the job list. /jobs/history's job_uuid is a run
+        // number and answers HTTP 500 (VM probe 2026-12-10), so look the job up by its name.
+        $job = trim((string) ($run['task_uuid_from_jobs'] ?? ''));
+        if ($job === '') {
+            $job = $this->taskUuidByName(trim((string) ($run['job_name'] ?? '')), $out);
+        }
+        if ($job !== '') {
+            try {
+                $out['raw']['/verification/job/{uuid}/object_list'] = $this->client->getPaged(
+                    '/verification/job/' . rawurlencode($job) . '/object_list',
+                    ['sort' => 'object_name', 'order' => 'desc', 'search' => ''],
+                    20,
+                    20,
+                    static fn(): bool => true
+                );
+            } catch (\RuntimeException $e) {
+                $out['errors'][] = $e->getMessage();
+            }
+        }
+
+        $ids = [];
+        // history_id: the doc gives an integer; /jobs/history's numeric job_uuid counts up per run (VM probe 2026-12-10)
+        foreach (['history_id', 'job_uuid', 'history_uuid', 'id'] as $field) {
+            $id = trim((string) ($run[$field] ?? ''));
+            if ($id !== '' && !in_array($id, $ids, true)) {
+                $ids[$field] = $id;
+            }
+        }
+        // Every candidate gets its own card: an unknown id is not refused, it answers the empty
+        // report template (VM probe 2026-12-10: history_uuid -> "Total Objects: 0", "Time: --").
+        $errors = [];
+        foreach ($ids as $field => $id) {
+            try {
+                $data = $this->client->get('/verification/job/report', ['history_id' => $id]);
+            } catch (\RuntimeException $e) {
+                $errors[] = 'history_id = ' . $field . ': ' . $e->getMessage();
+                continue;
+            }
+            $html = VerifyReport::html($data);
+            $out['raw']['/verification/job/report (history_id = ' . $field . ', summarized)'] = [
+                ['history_id' => $id, 'data_type' => get_debug_type($data)]
+                + ($html === '' ? ['note' => 'no HTML in data.report', 'data_keys' => is_array($data) ? array_keys($data) : []] : VerifyReport::summarize($html)),
+            ];
+        }
+        if ($ids === []) {
+            $out['errors'][] = '/verification/job/report: skipped, the verification run has no history id';
+        } elseif ($errors !== []) {
+            $out['errors'][] = '/verification/job/report: ' . implode('; ', $errors);
+        }
+    }
+
+    /** Task uuid of a job from the job list, by its exact name; '' when not found. Never throws. */
+    private function taskUuidByName(string $name, array &$out): string
+    {
+        if ($name === '') {
+            return '';
+        }
+        try {
+            foreach ($this->client->getPaged(self::JOBS_PATH, ['search' => $name], 100, 300) as $job) {
+                if (is_array($job) && trim((string) ($job['job_name'] ?? '')) === $name) {
+                    return trim((string) ($job['job_uuid'] ?? ''));
+                }
+            }
+        } catch (\RuntimeException $e) {
+            $out['errors'][] = 'verification job uuid (' . self::JOBS_PATH . '): ' . $e->getMessage();
+            return '';
+        }
+        $out['errors'][] = '/verification/job/{uuid}/object_list: skipped, the job "' . $name . '" is not in the job list';
+        return '';
+    }
+
+    /**
+     * Second way to a verification run: verification jobs from the job list (at most 3), then
+     * the newest run of each through /jobs/history's job_name filter. The jobs found are shown
+     * raw (their job_type text). Never throws.
+     *
+     * @param array{raw: array<string, list<array>>, errors: list<string>} $out
+     * @return array<string, mixed>|null
+     */
+    private function verificationRunByJob(array &$out, string $search, callable $isVerify): ?array
+    {
+        try {
+            $jobs = array_values(array_filter(
+                $this->client->getPaged(self::JOBS_PATH, ['search' => $search], 100, 1000),
+                $isVerify
+            ));
+        } catch (\RuntimeException $e) {
+            $out['errors'][] = 'verification jobs (' . self::JOBS_PATH . '): ' . $e->getMessage();
+            return null;
+        }
+        if ($jobs === []) {
+            return null;
+        }
+        $out['raw']['verification jobs (' . self::JOBS_PATH . ')'] = array_slice($jobs, 0, 3);
+
+        $newest = null;
+        foreach (array_slice($jobs, 0, 3) as $job) {
+            $name = trim((string) ($job['job_name'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+            try {
+                $hist = $this->client->getPaged(
+                    self::HISTORY_PATH,
+                    ['search' => '', 'job_name' => $name, 'sort' => 'start_time', 'order' => 'desc'],
+                    5,
+                    5,
+                    static fn(): bool => true
+                );
+            } catch (\RuntimeException $e) {
+                $out['errors'][] = 'verification run of a job (' . self::HISTORY_PATH . ', job_name): ' . $e->getMessage();
+                continue;
+            }
+            foreach ($hist as $row) {
+                // job_name is an advanced (exact) filter, but a fuzzy answer is not trusted
+                if (is_array($row) && trim((string) ($row['job_name'] ?? '')) === $name) {
+                    $row['task_uuid_from_jobs'] = (string) ($job['job_uuid'] ?? '');
+                    if ($newest === null || (string) ($row['start_time'] ?? '') > (string) ($newest['start_time'] ?? '')) {
+                        $newest = $row;
+                    }
+                    break;
+                }
+            }
+        }
+        return $newest;
     }
 
     public function runs(callable $pageKnown, int $maxPages, int $pageSize = 100): array
@@ -628,6 +815,131 @@ final class VinchinSource implements BackupSource, ProbeableSource, AuditProbeab
             }
         }
         return ['inputs' => $inputs, 'error' => ''];
+    }
+
+    /** Filters tried on /alarm/system to list only unsolved alarms (the API doc names none). */
+    public const ALARM_FILTERS = [['solved' => 0], ['solved' => 1], ['is_solved' => 0], ['solved_status' => 0], ['status' => 0]];
+
+    /**
+     * Whether /alarm/system can list only pending alarms (0.6.0-rc8): one page without a filter,
+     * then one per ALARM_FILTERS guess, each with its total and the statuses (solved_des) of its
+     * rows. A filter works when its total differs and its rows have one status. Refusals are
+     * noted on the card, not as errors. Never throws.
+     *
+     * @param array{raw: array<string, list<array>>, errors: list<string>} $out
+     */
+    private function probeAlarmFilter(array &$out): void
+    {
+        $card = [];
+        foreach (array_merge([[]], self::ALARM_FILTERS) as $filter) {
+            $row = ['filter' => $filter === [] ? '(none)' : http_build_query($filter)];
+            try {
+                $data  = $this->client->get('/alarm/system', ['sort' => 'alarm_time', 'order' => 'desc', 'offset' => 0, 'limit' => 50] + $filter);
+                $rows  = is_array($data) && is_array($data['rows'] ?? null) ? $data['rows'] : [];
+                $stats = [];
+                foreach ($rows as $r) {
+                    if (is_array($r)) {
+                        $k = trim((string) ($r['solved_des'] ?? ($r['solved'] ?? '?')));
+                        $stats[$k] = ($stats[$k] ?? 0) + 1;
+                    }
+                }
+                $row += ['total' => is_array($data) ? ($data['total'] ?? null) : null, 'statuses_in_first_50' => $stats];
+            } catch (\RuntimeException $e) {
+                $row['refused'] = $e->getMessage();
+            }
+            $card[] = $row;
+        }
+        $out['raw']['alarm status filter (/alarm/system)'] = $card;
+    }
+
+    /** Verification jobs listed at most (job list), and runs read per job (newest first). */
+    public const VERIFY_JOBS     = 50;
+    public const VERIFY_RUNS_JOB = 5;
+
+    /** A job or run row of a verification job (job_type, module_type or business_type text). */
+    private static function isVerify(mixed $r): bool
+    {
+        return is_array($r) && preg_match('/verif|validat/i', implode(' ', [
+            (string) ($r['job_type'] ?? ''),
+            (string) ($r['module_type'] ?? ''),
+            is_array($r['business_type'] ?? null) ? (string) ($r['business_type']['text'] ?? '') : '',
+        ])) === 1;
+    }
+
+    /**
+     * Finished Data Verification runs: verification jobs from the job list, then the newest
+     * VERIFY_RUNS_JOB runs of each through /jobs/history's job_name filter (exact name kept).
+     * The run id is the numeric job_uuid of /jobs/history, the id the report wants (VM probe
+     * 2026-12-10). Never throws.
+     */
+    public function verificationRuns(): array
+    {
+        if (($error = $this->ensureLogin()) !== '') {
+            return ['runs' => [], 'error' => $error];
+        }
+        try {
+            $jobs = array_values(array_filter($this->client->getPaged(self::JOBS_PATH, ['search' => ''], 100, 5000), self::isVerify(...)));
+        } catch (\RuntimeException $e) {
+            return ['runs' => [], 'error' => 'verification jobs (' . self::JOBS_PATH . '): ' . $e->getMessage()];
+        }
+
+        $runs   = [];
+        $errors = [];
+        foreach (array_slice($jobs, 0, self::VERIFY_JOBS) as $job) {
+            $name = trim((string) ($job['job_name'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+            try {
+                $hist = $this->client->getPaged(
+                    self::HISTORY_PATH,
+                    ['search' => '', 'job_name' => $name, 'sort' => 'start_time', 'order' => 'desc'],
+                    self::VERIFY_RUNS_JOB,
+                    self::VERIFY_RUNS_JOB,
+                    static fn(): bool => true
+                );
+            } catch (\RuntimeException $e) {
+                $errors[] = $name . ': ' . $e->getMessage();
+                continue;
+            }
+            foreach ($hist as $row) {
+                if (!is_array($row) || trim((string) ($row['job_name'] ?? '')) !== $name) {
+                    continue;
+                }
+                $id  = trim((string) ($row['job_uuid'] ?? ''));
+                $end = RunMapper::time($row['finish_time'] ?? ($row['end_time'] ?? null));
+                if (preg_match('/^\d+$/', $id) !== 1 || $end === null) {
+                    continue; // still running, or no run number to ask the report with
+                }
+                $runs[$id] = ['id' => $id, 'job_name' => $name, 'start' => RunMapper::time($row['start_time'] ?? null), 'end' => $end];
+            }
+        }
+        usort($runs, static fn(array $a, array $b): int => strcmp((string) $b['end'], (string) $a['end']));
+        return ['runs' => array_values($runs), 'error' => $errors === [] ? '' : 'verification runs (' . self::HISTORY_PATH . '): ' . implode('; ', $errors)];
+    }
+
+    /** The run's report (GET only: the POST mails it), read by VerifyReport and VerifyRunMapper. Never throws. */
+    public function verificationRunEvidence(array $run, array $computerByName): array
+    {
+        $none = ['inputs' => [], 'report' => [], 'empty' => true];
+        if (($error = $this->ensureLogin()) !== '') {
+            return $none + ['error' => $error];
+        }
+        try {
+            $data = $this->client->get('/verification/job/report', ['history_id' => (string) $run['id']]);
+        } catch (\RuntimeException $e) {
+            return $none + ['error' => 'verification report of run ' . $run['id'] . ': ' . $e->getMessage()];
+        }
+        $html = VerifyReport::html($data);
+        if ($html === '') {
+            return $none + ['error' => ''];
+        }
+        $report = VerifyReport::parse($html);
+        if ($report['empty'] || $report['objects'] === []) {
+            return $none + ['error' => ''];
+        }
+        $report += ['title' => 'Vinchin data verification report', 'job_name' => (string) $run['job_name'], 'run_id' => (string) $run['id']];
+        return ['inputs' => VerifyRunMapper::inputs($run, $report, $computerByName), 'report' => $report, 'empty' => false, 'error' => ''];
     }
 
     /** Login mode: one login per instance before the first read. Returns an error line, or ''. */

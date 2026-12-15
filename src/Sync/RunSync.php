@@ -20,11 +20,13 @@ final class RunSync
     /**
      * @param callable(string): int $vmToComputer object name -> Computer id (0 = not matched)
      * @param callable(string): list<array{computers_id: int, vm_name: string}> $jobComputers job name -> its matched objects
-     * @return array{new: int, failed: int, errors: list<string>}
+     * @param bool $detailOff no per-VM detail call at all (the source refused it lately, see Cron)
+     * @return array{new: int, failed: int, errors: list<string>, detail_error: string} detail_error: the refused
+     *         per-VM detail call, apart from the errors (a known gap of some sources, not a fault of the sync)
      */
-    public function run(int $connectionId, RunHistorySource $source, RunStore $store, callable $vmToComputer, callable $jobComputers, int $maxPages): array
+    public function run(int $connectionId, RunHistorySource $source, RunStore $store, callable $vmToComputer, callable $jobComputers, int $maxPages, bool $detailOff = false): array
     {
-        $out = ['new' => 0, 'failed' => 0, 'errors' => []];
+        $out = ['new' => 0, 'failed' => 0, 'errors' => [], 'detail_error' => ''];
 
         // A page with no run is never "known", or an empty answer would look like "up to date".
         $fetched = $source->runs(
@@ -53,15 +55,15 @@ final class RunSync
         // fetches this page again instead of stopping on it.
         // Detail calls go to the newest failed runs; older ones beyond the cap use their job's Computers.
         $detailed = array_flip(array_slice(array_map(static fn(Run $r): string => $r->historyUuid, $failed), 0, self::MAX_ITEM_CALLS));
-        $detailRefused = false;
+        $detailRefused = $detailOff;
         foreach (array_reverse($new) as $run) {
             $items = [];
             if (isset($detailed[$run->historyUuid]) && !$detailRefused) {
                 $res = $source->runItems($run->historyUuid);
                 if ($res['error'] !== '') {
                     // Refused once, refused for all (code -1 on the VM, 2026-11-05): stop asking this sync.
-                    $out['errors'][] = $res['error'];
-                    $detailRefused   = true;
+                    $out['detail_error'] = $res['error'];
+                    $detailRefused       = true;
                 }
                 foreach ($res['items'] as $i) {
                     $items[] = ['computers_id' => $vmToComputer($i['vm_name']), 'vm_name' => $i['vm_name'], 'item_status' => $i['status']];

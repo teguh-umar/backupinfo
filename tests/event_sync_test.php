@@ -34,6 +34,16 @@ final class FakeEvents implements EventStore
         return true;
     }
 
+    public function refreshStatus(int $c, string $kind, string $fp, string $status, string $at): bool
+    {
+        $new = isset($this->rows["$c|$kind|$fp"]) ? EventSync::mergeStatus($this->rows["$c|$kind|$fp"]['data'], $status, $at) : null;
+        if ($new === null) {
+            return false;
+        }
+        $this->rows["$c|$kind|$fp"]['data'] = $new;
+        return true;
+    }
+
     public function purgeOlderThan(int $months, int $nowS): int
     {
         return 0;
@@ -77,7 +87,11 @@ $src->data['systemAlarms'][0]['status'] = 'Solved'; // same alarm, status change
 $res = EventSync::run(1, $src, $store, $now + 3600);
 check('second sync: nothing new (identity, not the whole row, for alarms)', array_sum($res['new']) === 0, json_encode($res['new']));
 check('second sync: window from the newest stored event minus one day', $src->calls[1][1] === '2026-11-03 04:00:00', json_encode($src->calls[1]));
-check('stored rows never change', str_contains(json_encode($store->rows), 'Pending') && !str_contains(json_encode($store->rows), 'Solved'));
+// 0.6.0-rc8: an alarm's status follows the backup system; the first status is kept, nothing else changes
+$row = array_values($store->rows)[array_search('sysalarm', array_column(array_values($store->rows), 'kind'), true)]['data'] ?? [];
+check('alarm status follows, first status kept, counted as updated', ($row['status'] ?? '') === 'Solved' && ($row['status_was'] ?? '') === 'Pending'
+    && isset($row['status_at']) && ($res['updated']['sysalarm'] ?? 0) === 1, json_encode($row));
+check('other kinds never change', !isset($res['updated']['syslog']) && !isset($res['updated']['joblog']));
 
 $src->fail = ['jobLogs' => 'HTTP 403'];
 $src->data['copyRuns'][] = ['kind' => 'copy', 'job' => 'COPY-A', 'time' => '2026-11-05 01:00:00', 'vm' => 'VM-A', 'status' => 'Failed'];

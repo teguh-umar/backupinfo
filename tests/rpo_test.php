@@ -18,9 +18,33 @@ $rpo = new Rpo(26, 24);
 check('known schedule: schedule + grace', $rpo->hoursFor(['schedule_hours' => 336]) === 360);
 check('known schedule: source "schedule"', $rpo->sourceFor(['schedule_hours' => 336]) === Rpo::SOURCE_SCHEDULE);
 check('unknown schedule (null): global', $rpo->hoursFor(['schedule_hours' => null]) === 26 && $rpo->sourceFor(['schedule_hours' => null]) === Rpo::SOURCE_GLOBAL);
-check('unknown schedule (missing, "", 0, "0"): global',
-    $rpo->hoursFor([]) === 26 && $rpo->hoursFor(['schedule_hours' => '']) === 26
-    && $rpo->hoursFor(['schedule_hours' => 0]) === 26 && $rpo->hoursFor(['schedule_hours' => '0']) === 26);
+check('unknown schedule (missing, ""): global', $rpo->hoursFor([]) === 26 && $rpo->hoursFor(['schedule_hours' => '']) === 26);
+
+// --- not monitored (0.6.0-rc6, user 2026-12-10): one-time/manual jobs, or set per Computer
+check('schedule 0 (one-time or manual jobs): not monitored', $rpo->hoursFor(['schedule_hours' => 0]) === null
+    && $rpo->hoursFor(['schedule_hours' => '0']) === null && !$rpo->monitored(['schedule_hours' => 0])
+    && $rpo->sourceFor(['schedule_hours' => 0]) === Rpo::SOURCE_ONE_TIME && $rpo->label(['schedule_hours' => 0]) === 'not monitored (one-time or manual job)');
+$ov = new Rpo(26, 24, [7 => 0, 8 => 72]);
+check('override 0: not monitored, even with a schedule', $ov->hoursFor(['items_id' => 7, 'schedule_hours' => 24]) === null
+    && $ov->sourceFor(['items_id' => 7]) === Rpo::SOURCE_COMPUTER && $ov->label(['items_id' => '7']) === 'not monitored (set for this computer)');
+check('override hours: replaces schedule and global', $ov->hoursFor(['items_id' => 8, 'schedule_hours' => 24]) === 72
+    && $ov->hoursFor(['items_id' => 8, 'schedule_hours' => 0]) === 72 && $ov->label(['items_id' => 8]) === '72 h (set for this computer)');
+check('override: other Computers and other itemtypes untouched', $ov->hoursFor(['items_id' => 9, 'schedule_hours' => 24]) === 48
+    && $ov->hoursFor(['itemtype' => 'NetworkEquipment', 'items_id' => 7]) === 26);
+check('fromValues keeps overrides', Rpo::fromValues([], [5 => 0])->hoursFor(['items_id' => 5]) === null);
+check('parse override: blank, 0, 72, too big, text', Rpo::parseOverride('') === ['ok' => true, 'hours' => null]
+    && Rpo::parseOverride('0') === ['ok' => true, 'hours' => 0] && Rpo::parseOverride(' 72 ') === ['ok' => true, 'hours' => 72]
+    && Rpo::parseOverride((string) (Rpo::OVERRIDE_MAX + 1))['ok'] === false && Rpo::parseOverride('2d')['ok'] === false);
+check('not monitored with a backup, however old: protected',
+    Status::of([['last_backup' => $now - 9000 * $h, 'schedule_hours' => 0]], $rpo, $now) === Status::PROTECTED
+    && Status::of([['last_backup' => $now - 9000 * $h, 'items_id' => 7]], $ov, $now) === Status::PROTECTED);
+check('not monitored without a backup time: still not protected', Status::of([['last_backup' => null, 'schedule_hours' => 0]], $rpo, $now) === Status::EXPIRED);
+check('ScheduleMapper::jobHours: oncetime and manual -> NO_SCHEDULE, strategy as before',
+    ScheduleMapper::jobHours(['time_strategy_backup_type' => 'oncetime']) === 0 && ScheduleMapper::jobHours(['time_strategy_backup_type' => ' Manual ']) === 0
+    && ScheduleMapper::jobHours(['time_strategy' => [['type' => 1]]]) === 24 && ScheduleMapper::jobHours(['time_strategy_backup_type' => 'other']) === null);
+check('forObject: all jobs one-time -> NO_SCHEDULE', ScheduleMapper::forObject('A, B', ['a' => 0, 'b' => 0]) === 0);
+check('forObject: a scheduled job wins over a one-time job', ScheduleMapper::forObject('A, B', ['a' => 0, 'b' => 168]) === 168);
+check('forObject: one-time + unknown job -> unknown (global), never not monitored', ScheduleMapper::forObject('A, B', ['a' => 0]) === null);
 check('DB string value is read as int', $rpo->hoursFor(['schedule_hours' => '168']) === 192);
 check('Rpo::of(int) keeps schedules, default grace', Rpo::of(26)->hoursFor(['schedule_hours' => 24]) === 24 + Rpo::DEFAULT_GRACE);
 check('Rpo::of(Rpo) is the same object', Rpo::of($rpo) === $rpo);

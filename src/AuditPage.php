@@ -11,7 +11,8 @@ use GlpiPlugin\Backupinfo\Source\Registry;
  */
 final class AuditPage
 {
-    public const SECTIONS = ['policy', 'coverage', 'population', 'failures', 'restore', 'copies', 'activity', 'targets'];
+    // 0.6.0-rc8: Backup targets moved to their own tab (front/targets.php, user 2026-12-10); targets() stays here.
+    public const SECTIONS = ['policy', 'coverage', 'population', 'failures', 'restore', 'copies', 'activity', 'alarms'];
 
     /** @return array<string, string> section => title */
     public static function titles(): array
@@ -24,7 +25,7 @@ final class AuditPage
             'restore'    => __('5. Restore tests', 'backupinfo'),
             'copies'     => __('6. Off-site copies', 'backupinfo'),
             'activity'   => __('7. Changes, access and alarms', 'backupinfo'),
-            'targets'    => __('8. Backup targets', 'backupinfo'),
+            'alarms'     => __('8. Repeated alarms', 'backupinfo'),
         ];
     }
 
@@ -181,6 +182,28 @@ final class AuditPage
         ];
     }
 
+    /**
+     * Pure: the plugin's ticket links, keeping only the Incidents and Problems that still exist and
+     * are not in the trash; a link left with neither is dropped.
+     *
+     * @param array<string, array{tickets_id: int, problems_id: int}> $links
+     * @param array<int, true> $tickets live Ticket ids
+     * @param array<int, true> $problems live Problem ids
+     * @return array<string, array{tickets_id: int, problems_id: int}>
+     */
+    public static function liveTickets(array $links, array $tickets, array $problems): array
+    {
+        $out = [];
+        foreach ($links as $k => $l) {
+            $t = isset($tickets[(int) $l['tickets_id']]) ? (int) $l['tickets_id'] : 0;
+            $p = isset($problems[(int) $l['problems_id']]) ? (int) $l['problems_id'] : 0;
+            if ($t > 0 || $p > 0) {
+                $out[$k] = ['tickets_id' => $t, 'problems_id' => $p];
+            }
+        }
+        return $out;
+    }
+
     /** @param array<string, array{tickets_id: int, problems_id: int}> $tickets "runs_id|computers_id" => the plugin's tickets */
     public static function failures(array $computers, array $runs, array $tickets = []): array
     {
@@ -320,6 +343,37 @@ final class AuditPage
             'columns' => ['Time', 'Kind', 'User', 'Level / type', 'Description', 'Source IP'],
             'rows'    => $rows,
             'note'    => $note,
+        ];
+    }
+
+    /**
+     * Section 8 (0.6.0-rc8): the period's system alarms, one row per pattern (AlarmGroups). Section 7
+     * keeps every alarm, as the population.
+     *
+     * @param list<array<string, mixed>> $groups AlarmGroups::group()
+     */
+    public static function alarms(array $groups, int $nowS): array
+    {
+        $repeating = [];
+        foreach (AlarmGroups::repeating($groups, $nowS) as $x) {
+            $repeating[$x['level'] . '|' . $x['pattern']] = true;
+        }
+        $rows  = [];
+        $total = 0;
+        foreach ($groups as $x) {
+            $total += $x['count'];
+            $rows[] = [$x['pattern'], $x['level'], $x['count'], $x['pending'], $x['first'], $x['last'], $x['status'],
+                isset($repeating[$x['level'] . '|' . $x['pattern']]) ? 'yes' : '', $x['example']];
+        }
+        return [
+            'columns' => ['Alarm (times as <time>, numbers as <n>)', 'Level', 'Occurrences', 'Still pending', 'First', 'Last', 'Newest status', 'Repeating', 'Newest alarm'],
+            'rows'    => $rows,
+            'note'    => sprintf(
+                __('The %1$d system alarms of section 7, grouped: alarms whose text differs only by times and numbers are one row. "Repeating": still pending, coming for at least %2$d days and again in the last %3$d days; it raises a finding. Solve the cause in the backup system: the status follows at the next sync.', 'backupinfo'),
+                $total,
+                AlarmGroups::REPEAT_DAYS,
+                AlarmGroups::RECENT_DAYS
+            ),
         ];
     }
 

@@ -40,6 +40,21 @@ final class DbEventStore implements EventStore
         ]);
     }
 
+    public function refreshStatus(int $connectionId, string $kind, string $fingerprint, string $status, string $at): bool
+    {
+        global $DB;
+
+        foreach ($DB->request(['SELECT' => ['id', 'data'], 'FROM' => self::TABLE, 'WHERE' => ['connections_id' => $connectionId, 'kind' => $kind, 'fingerprint' => $fingerprint], 'LIMIT' => 1]) as $row) {
+            $data = json_decode((string) $row['data'], true);
+            $new  = is_array($data) ? EventSync::mergeStatus($data, $status, $at) : null;
+            if ($new === null) {
+                return false;
+            }
+            return (bool) $DB->update(self::TABLE, ['data' => json_encode($new, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE)], ['id' => (int) $row['id']]);
+        }
+        return false;
+    }
+
     public function purgeOlderThan(int $months, int $nowS): int
     {
         global $DB;

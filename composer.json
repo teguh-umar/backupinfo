@@ -1,6 +1,6 @@
 {
   "name": "pgn/backupinfo",
-  "description": "PGN GLPI Suite - Backup Info (Vinchin/Veritas)",
+  "description": "GLPI plugin suite - Backup Info (Vinchin/Veritas)",
   "license": "GPL-3.0-or-later",
   "require": {},
   "autoload": {

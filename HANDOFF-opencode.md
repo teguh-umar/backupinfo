@@ -9,7 +9,7 @@ Written 2026-11-09. The previous handoff (0.3.0 stage 2) is closed; the git hist
 
 ## 1. Where everything is
 
-- **Plugin repo:** `PGN GLPI Suite/plugins/Backup Info/`.
+- **Plugin repo:** `GLPI plugin suite/plugins/Backup Info/`.
   - Branch **`feat/v0.5-veeam`**. Its base is the commit that adds this handoff, on top of `feat/v0.4-tickets` at 0.4.0-rc6.
   - Do not commit to `feat/v0.4-tickets` or `main`.
   - The repo has no remote. Never add one and never push.

@@ -1,6 +1,6 @@
 # Backup Info: audit evidence, incidents and findings (0.3 / 0.4)
 
-Date: 2026-11-03 · Plugin `backupinfo` (PGN GLPI Suite) · Branch `feat/v0.3-audit` · Status: design, awaiting user approval
+Date: 2026-11-03 · Plugin `backupinfo` (GLPI plugin suite) · Branch `feat/v0.3-audit` · Status: design, awaiting user approval
 
 ## Intent
 

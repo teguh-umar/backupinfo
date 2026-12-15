@@ -11,6 +11,7 @@ require BI_ROOT . '/src/Source/AuditSource.php';
 require BI_ROOT . '/src/Source/PartialFetch.php';
 require BI_ROOT . '/src/Source/Registry.php';
 require BI_ROOT . '/src/Source/VerifyingSource.php';
+require BI_ROOT . '/src/Source/VerificationRunSource.php';
 require BI_ROOT . '/src/Vinchin/Signer.php';
 require BI_ROOT . '/src/Http/Transport.php';
 require BI_ROOT . '/src/Http/CurlTransport.php';
@@ -83,25 +84,25 @@ check('non-VM time and ip', $o[0]->lastBackup === 1761600000 && $o[0]->ip === '1
 // job history
 $now = 1761638400;
 $hist = [
-    ['job_name' => 'WEEKLY COPY_VM-APP-HUB', 'job_type' => 'Backup', 'job_status' => 'Successful', 'start_time' => ($now - 7200) * 1000, 'finish_time' => ($now - 3600) * 1000],
-    ['job_name' => 'WEEKLY COPY_VM-APP-HUB', 'job_type' => 'Backup', 'job_status' => 'Successful', 'start_time' => ($now - 90000) * 1000, 'finish_time' => ($now - 86400) * 1000],
-    ['job_name' => 'WEEKLY COPY_VM-APP-HUB', 'job_type' => 'Backup', 'job_status' => 'Failed', 'start_time' => ($now - 100) * 1000],
-    ['job_name' => 'restore VM-APP-HUB', 'job_type' => 'Restore', 'job_status' => 'Successful', 'start_time' => ($now - 50) * 1000],
+    ['job_name' => 'WEEKLY COPY_VM-SERVER-04', 'job_type' => 'Backup', 'job_status' => 'Successful', 'start_time' => ($now - 7200) * 1000, 'finish_time' => ($now - 3600) * 1000],
+    ['job_name' => 'WEEKLY COPY_VM-SERVER-04', 'job_type' => 'Backup', 'job_status' => 'Successful', 'start_time' => ($now - 90000) * 1000, 'finish_time' => ($now - 86400) * 1000],
+    ['job_name' => 'WEEKLY COPY_VM-SERVER-04', 'job_type' => 'Backup', 'job_status' => 'Failed', 'start_time' => ($now - 100) * 1000],
+    ['job_name' => 'restore VM-SERVER-04', 'job_type' => 'Restore', 'job_status' => 'Successful', 'start_time' => ($now - 50) * 1000],
     ['job_name' => 'VM-OLD', 'job_type' => 'Backup', 'job_status' => 'Successful', 'start_time' => ($now - 30 * 86400) * 1000],
     ['job_name' => 'unrelated', 'job_type' => 'Backup', 'job_status' => 'Successful', 'start_time' => ($now - 10) * 1000],
     ['job_name' => 'VM-X', 'job_type' => 'Backup', 'job_status' => '成功', 'start_time' => ($now - 20) * 1000],
 ];
-$h = JobHistoryMapper::map($hist, ['VM-APP-HUB', 'VM-OLD', 'VM-X', 'VM-NEVER'], $now);
+$h = JobHistoryMapper::map($hist, ['VM-SERVER-04', 'VM-OLD', 'VM-X', 'VM-NEVER'], $now);
 check('job history: two VMs', count($h) === 2, (string) count($h));
 $byName = [];
 foreach ($h as $x) {
     $byName[$x->name] = $x;
 }
-$s = $byName['VM-APP-HUB'] ?? null;
-check('job history: VM matched from job_name', $s !== null && $s->kind === 'vm' && $s->sourceKey === 'VM-APP-HUB');
+$s = $byName['VM-SERVER-04'] ?? null;
+check('job history: VM matched from job_name', $s !== null && $s->kind === 'vm' && $s->sourceKey === 'VM-SERVER-04');
 check('job history: last success finish time', $s !== null && $s->lastBackup === $now - 3600);
 check('job history: success count', $s !== null && $s->restorePoints === 2);
-check('job history: job name', $s !== null && $s->jobName === 'WEEKLY COPY_VM-APP-HUB');
+check('job history: job name', $s !== null && $s->jobName === 'WEEKLY COPY_VM-SERVER-04');
 check('job history: CJK success', isset($byName['VM-X']));
 check('job history: lookback drops old', !isset($byName['VM-OLD']));
 
@@ -164,6 +165,18 @@ sort($names);
 check('longest name wins', in_array('VM-AB', $names, true) && !in_array('VM-A', $names, true));
 check('job named mount-server not skipped', in_array('mount-server', $names, true));
 check('Unsuccessful/Incomplete rejected', !in_array('VM-N1', $names, true) && !in_array('VM-N2', $names, true));
+
+// 0.6.0-rc3: a Computer name matches only as a whole name, never inside a longer one
+// (probe 2026-12-10: a two-letter Computer name was found inside "...WEBSITE", a short one inside "VM-<x>-HUB")
+$h = JobHistoryMapper::map([
+    ['job_name' => 'VM BACKUP_VM-SHOP-WEBSITE (DAILY&WEEKLY)', 'job_type' => ' Backup', 'job_status' => 'Completed', 'start_time' => ($now - 10) * 1000],
+    ['job_name' => 'VM BACKUP_VM-PLANT-HUB (DAILY&WEEKLY)', 'job_type' => ' Backup', 'job_status' => 'Completed', 'start_time' => ($now - 10) * 1000],
+], ['IT', 'PLANT', 'vm-plant-hub'], $now);
+$names = array_map(fn($x) => $x->name, $h);
+check('whole name only: no short name inside a longer word or name', $names === ['vm-plant-hub'], json_encode($names));
+check('contains: separators', JobHistoryMapper::contains('BACKUP_VM-A (DAILY)', 'vm-a') && JobHistoryMapper::contains('nightly VM-Q', 'VM-Q')
+    && JobHistoryMapper::contains('VM-Q', 'VM-Q') && !JobHistoryMapper::contains('VM-QA', 'VM-Q') && !JobHistoryMapper::contains('X-VM-Q', 'VM-Q'));
+check('contains: name with regex characters is literal', JobHistoryMapper::contains('COPY_SRV.01', 'SRV.01') && !JobHistoryMapper::contains('COPY_SRVX01', 'SRV.01'));
 $m = ItemMapper::map([
     ['item_name' => 'Vm-Case', 'module_type_des' => 'Virtualization', 'point_num' => 1],
     ['item_name' => 'VM-CASE', 'module_type_des' => 'Virtualization', 'point_num' => 2],

@@ -31,6 +31,25 @@ check('apply: text = anywhere, any case', count(AuditTable::apply($rows, ['c4' =
 check('apply: filters combine', count(AuditTable::apply($rows, ['c3' => ['failed'], 'c4' => 'run-10'])) === 1);
 check('apply: only active -> every row', count(AuditTable::apply($rows, ['active' => '1'])) === 40);
 
+// 0.6.0 search box: filters[q], any column, any case, combined with the column filters
+$fq = AuditTable::cleanFilters(['q' => '  pc-1 ', 'c3' => ['failed']], AuditTable::keys($cols), $ch);
+check('search: kept by cleanFilters, trimmed', ($fq['q'] ?? '') === 'pc-1' && ($fq['c3'] ?? []) === ['failed']);
+check('search: cut at 100, non-scalar dropped', mb_strlen(AuditTable::cleanFilters(['q' => str_repeat('a', 300)], AuditTable::keys($cols), $ch)['q']) === 100
+    && !isset(AuditTable::cleanFilters(['q' => ['x']], AuditTable::keys($cols), $ch)['q']));
+check('search: any column', count(AuditTable::apply($rows, ['q' => 'PC-1'])) === 14 && count(AuditTable::apply($rows, ['q' => 'FAILED'])) === 4);
+check('search: combines with column filters', count(AuditTable::apply($rows, $fq)) === 2);
+$vq = AuditTable::view('t', $section, ['filters' => ['q' => 'run-1']], 10);
+check('search: view counts it, the template gets no q filter', $vq['filtered_number'] === 11 && !isset($vq['filters']['q']));
+$ui = $read('src/TableUi.php');
+check('search: TableUi has the box and keeps q on filter-row requests', str_contains($ui, 'function searchBox(') && str_contains($ui, 'const bindSearch')
+    && str_contains($ui, 'searchPair(box)'));
+foreach (['front/objects.php' => 'backupinfo-objects-search', 'front/audit.php' => 'backupinfo-audit-search-'] as $file => $id) {
+    $page = $read($file);
+    check("search: $file renders and binds the box", str_contains($page, "TableUi::searchBox('$id") && str_contains($page, 'T.bindSearch('));
+}
+$rt = $read('front/restoretest.php');
+check('search: restore tests use GLPI\'s Items seen criterion', str_contains($rt, 'name="criteria[0][field]" value="view"') && str_contains($rt, 'Search::show(RestoreTest::class)'));
+
 $s = AuditTable::sort([['b10'], ['b9'], ['B1'], ['b9']], 0, false);
 check('sort: natural, case-insensitive', array_column($s, 0) === ['B1', 'b9', 'b9', 'b10']);
 check('sort: descending', array_column(AuditTable::sort([['1'], ['3'], ['2']], 0, true), 0) === ['3', '2', '1']);
@@ -71,7 +90,7 @@ $hv2 = AuditTable::view('dt-h', ['columns' => ['A'], 'rows' => [['<i>'], ['ok']]
 check('html: unsafe plain text next to HTML cells is escaped', $hv2['entries'][0]['c0'] === '&lt;i&gt;' && $hv2['entries'][1]['c0'] === '<u>ok</u>');
 
 $ui = $read('src/TableUi.php');
-check('ui: shared table script (step, query, columns, filters)', str_contains($ui, 'window.backupinfoTable') && str_contains($ui, 'return {step, query, applyCols, colMenu, bindFilters};'));
+check('ui: shared table script (step, query, columns, filters, search)', str_contains($ui, 'window.backupinfoTable') && str_contains($ui, 'return {step, query, applyCols, colMenu, bindFilters, bindSearch};'));
 check('ui: localStorage wrapped in try', substr_count($ui, 'try { localStorage') === 1 && str_contains($ui, 'try { return new Set(JSON.parse(localStorage'));
 check('ui: Columns checkboxes stay inside the menu (no .form-check negative margin)', str_contains($ui, '"dropdown-item d-flex align-items-center gap-2"') && !str_contains($ui, 'dropdown-item form-check'));
 check('ui: filter row bound (show filters, input, change, Enter)', str_contains($ui, '".show_filters"') && str_contains($ui, '"input", ".filter_row') && str_contains($ui, '"change", ".filter_row') && str_contains($ui, 'ev.key === "Enter"'));

@@ -57,6 +57,7 @@ check('uninstall drops it', str_contains($read('install/uninstall.php'), "'glpi_
 $cron = $read('src/Cron.php');
 check('cron stores snapshots after events, with retention', str_contains($cron, 'self::storeSnapshots(') && str_contains($cron, 'SnapshotSync::run(') && substr_count($cron, 'purgeOlderThan(') >= 3);
 $data = $read('src/AuditData.php');
-check('audit: targets and platform VMs from the snapshots, no live read', str_contains($data, "snapshotRows('platformvm')") && str_contains($data, "snapshots('target', true)") && !str_contains($data, 'function live('));
+check('audit: platform VMs from the snapshots, no live read', str_contains($data, "snapshotRows('platformvm')") && !str_contains($data, 'function live('));
+check('targets page: from the snapshots, no live read (own tab from 0.6.0-rc8)', str_contains($read('front/targets.php'), "pick('target'") && !str_contains($read('front/targets.php'), '->targets()'));
 
 done();

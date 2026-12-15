@@ -7,4 +7,4 @@ Include the plugin version, the GLPI version, the steps to reproduce and the imp
 not include real credentials, host names or personal data; describe them instead.
 
 You will get an answer within 7 days. Fixes are released as a new release candidate first, then as a
-final version.
+final version, as described in `CHARTER.md`.

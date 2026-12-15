@@ -51,7 +51,7 @@ echo '</div></div>';
 
 if (isset($_POST['probe_audit']) && isset($connections[$selected])) {
     $audit = Probe::runAudit($connections[$selected], Cron::decryptor(), Probe::LIMIT, $search);
-    echo '<div class="alert alert-info">' . __s('Audit endpoints: failed runs, alarms, logs, restore verification, virus scan and copy history. A warning below means this API key may not read that endpoint, or there was nothing to ask it about.', 'backupinfo') . '</div>';
+    echo '<div class="alert alert-info">' . __s('Audit endpoints: failed runs, alarms, logs, restore verification, virus scan, the newest data verification report (summarized; use the search box for a VM or verification job name) and copy history. A warning below means this API key may not read that endpoint, or there was nothing to ask it about.', 'backupinfo') . '</div>';
     foreach ($audit['errors'] as $error) {
         echo '<div class="alert alert-warning">' . htmlescape($error) . '</div>';
     }

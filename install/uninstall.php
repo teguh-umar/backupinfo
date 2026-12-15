@@ -8,10 +8,12 @@ function plugin_backupinfo_uninstall()
         'glpi_plugin_backupinfo_events',
         'glpi_plugin_backupinfo_snapshots',
         'glpi_plugin_backupinfo_tickets',
+        'glpi_plugin_backupinfo_incidents', // 0.6.0-rc12 only, never released
         'glpi_plugin_backupinfo_runs_items',
         'glpi_plugin_backupinfo_runs',
         'glpi_plugin_backupinfo_restoretests',
         'glpi_plugin_backupinfo_restoreintervals',
+        'glpi_plugin_backupinfo_rpooverrides',
         'glpi_plugin_backupinfo_policies',
         'glpi_plugin_backupinfo_objects',
         'glpi_plugin_backupinfo_mappings',

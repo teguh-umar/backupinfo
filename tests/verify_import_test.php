@@ -6,7 +6,7 @@ foreach ([
     'Text', 'Source/BackupObject', 'Source/Run', 'Source/BackupSource', 'Source/ProbeableSource',
     'Source/AuditProbeableSource', 'Source/RunHistorySource', 'Source/AuditSource', 'Source/PartialFetch',
     'Vinchin/Signer', 'Http/Transport', 'Vinchin/Client', 'Vinchin/ItemMapper', 'Vinchin/JobHistoryMapper',
-    'Source/VerifyingSource',
+    'Source/VerifyingSource', 'Source/VerificationRunSource',
     'Vinchin/ScheduleMapper', 'Vinchin/RunMapper', 'Source/Event', 'Source/Target', 'Vinchin/EventMapper', 'Vinchin/VinchinSource', 'Sync/VerifyImport',
     'Vinchin/VerifyMapper',
 ] as $f) {

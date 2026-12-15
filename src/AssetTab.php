@@ -9,7 +9,7 @@ use Html;
 use Session;
 
 /**
- * "Backup" section of the shared PGN Suite asset tab (lib/pgnsuite/AssetTab.php) on
+ * "Backup" section of the shared ICT Tools asset tab (lib/pgnsuite/AssetTab.php) on
  * Computer. A summary, no pager (hub §5): newest MAX_ROWS objects and a
  * "showing N of M" line.
  */
@@ -83,6 +83,7 @@ final class AssetTab
 
         if ($objects === []) {
             echo '<div class="text-muted">' . __s('No backup object is matched to this computer.', 'backupinfo') . '</div>';
+            self::renderRpoForm($id);
             self::renderRestore($item);
             echo '</div>';
             return;
@@ -125,8 +126,29 @@ final class AssetTab
         if (count($objects) > self::MAX_ROWS) {
             echo '<div class="text-muted mt-2">' . htmlescape(sprintf(__('Showing %1$d of %2$d backup objects.', 'backupinfo'), self::MAX_ROWS, count($objects))) . '</div>';
         }
+        self::renderRpoForm($id);
         self::renderRestore($item);
         echo '</div>';
+    }
+
+    /** The per-Computer RPO override, for config editors (0.6.0-rc6). */
+    private static function renderRpoForm(int $id): void
+    {
+        if (!Session::haveRight(RightDefinition::CONFIG, UPDATE)) {
+            return;
+        }
+        try {
+            $override = Rpo::get($id);
+        } catch (\Throwable $e) {
+            return; // never break the asset form
+        }
+        echo '<form method="post" class="d-flex flex-wrap gap-2 align-items-center mt-3" action="' . htmlescape(Html::getPrefixedUrl('/plugins/backupinfo/front/rpo.form.php')) . '">';
+        echo '<label for="backupinfo-rpo-hours-' . $id . '">' . __s('RPO for this computer (hours; blank = from the job schedule, 0 = not monitored)', 'backupinfo') . '</label>';
+        echo '<input type="number" min="0" max="' . Rpo::OVERRIDE_MAX . '" step="1" class="form-control" style="max-width: 8rem" id="backupinfo-rpo-hours-' . $id
+            . '" name="rpo_hours" value="' . ($override === null ? '' : (int) $override) . '">';
+        echo Html::hidden('computers_id', ['value' => $id]);
+        echo Html::submit(_sx('button', 'Save'), ['name' => 'set_rpo', 'class' => 'btn btn-sm btn-outline-secondary']);
+        Html::closeForm();
     }
 
     /**
@@ -158,7 +180,8 @@ final class AssetTab
             : sprintf(__('Required every %d months', 'backupinfo'), $months)) . ' <span class="text-muted">('
             . ($override === null ? __s('Setup default', 'backupinfo') : __s('set for this computer', 'backupinfo')) . ')</span></span>';
         if ($nextDue !== null) {
-            echo '<span>' . __s('Next due', 'backupinfo') . ': <strong>' . htmlescape(Html::convDate($nextDue)) . '</strong></span>';
+            echo '<span>' . __s('Next due', 'backupinfo') . ': <strong>' . htmlescape($nextDue) . '</strong> <span class="text-muted">('
+                . __s('a passed test on any day of that month', 'backupinfo') . ')</span></span>';
         }
         echo '</div>';
 
