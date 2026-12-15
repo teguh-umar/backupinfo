@@ -28,6 +28,7 @@ SHARED_FILES = {
     'lib/pgnsuite/AssetTab.php': 'AssetTab.php',
     'lib/pgnsuite/ConfigTab.php': 'ConfigTab.php',
     'lib/pgnsuite/Menu.php': 'Menu.php',
+    'lib/pgnsuite/load.php': 'load.php',
     'front/pgnsuite.settings.php': os.path.join('front', 'pgnsuite.settings.php'),
 }
 

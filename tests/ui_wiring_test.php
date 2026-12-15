@@ -20,7 +20,23 @@ $read = static fn (string $rel): string => (string) @file_get_contents(BI_ROOT .
 
 // ---- Asset tab: a "Backup" section of the shared ICT Tools tab on Computer ----
 $setup = $read('setup.php');
-check('shared AssetTab loaded only when no other plugin did', (bool) preg_match("/if \\(!class_exists\\(\\\\GlpiPlugin\\\\Pgnsuite\\\\AssetTab::class, false\\)\\) \\{\\s*require_once __DIR__ \\. '\\/lib\\/pgnsuite\\/AssetTab\\.php';/", $setup));
+// Suite r8: the shared loader picks the newest copy among the active suite plugins.
+check('r8: shared loader required once, before the shared classes', substr_count($setup, "require_once __DIR__ . '/lib/pgnsuite/load.php';") === 1
+    && strpos($setup, 'lib/pgnsuite/load.php') < strpos($setup, "Pgnsuite\\load('Menu', __DIR__)"));
+foreach (['Menu', 'ConfigTab', 'AssetTab'] as $cls) {
+    check("r8: $cls through the loader, no class_exists block", str_contains($setup, "\\GlpiPlugin\\Pgnsuite\\load('$cls', __DIR__);")
+        && !str_contains($setup, "class_exists(\\GlpiPlugin\\Pgnsuite\\$cls::class") && !str_contains($setup, "lib/pgnsuite/$cls.php"));
+}
+check('r8: load.php shipped and pinned by the zip build', is_file(BI_ROOT . '/lib/pgnsuite/load.php') && str_contains($read('tools/build_zip.py'), "'lib/pgnsuite/load.php': 'load.php'"));
+
+// Mirror CI (Semgrep echoed-request): JS values inlined as json_encode with the HEX flags, CSV and self-escaping echoes annotated.
+foreach (['front/audit.php', 'front/objects.php'] as $f) {
+    $src = $read($f);
+    check("CI: $f has no js() helper", !str_contains($src, '$js(') && str_contains($src, 'JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT'));
+    check("CI: $f CSV echo annotated", (bool) preg_match('/nosemgrep: github\.semgrep\.pgn-suite-echoed-request-glpi\r?\n\s*echo Csv::render\(/', $src));
+}
+check('CI: audit section count cast to int', str_contains($read('front/audit.php'), 'data-count="\' . (int) $total . \'"'));
+check('CI: objects SummaryView and searchBox echoes annotated', substr_count($read('front/objects.php'), 'nosemgrep: github.semgrep.pgn-suite-echoed-request-glpi') === 3);
 check('shared AssetTab registered on Computer', str_contains($setup, "\\GlpiPlugin\\Pgnsuite\\AssetTab::register(['Computer']);"));
 check('backupinfo asset section provider hooked', str_contains($setup, "\$PLUGIN_HOOKS[\\GlpiPlugin\\Pgnsuite\\AssetTab::HOOK]['backupinfo'] = \\GlpiPlugin\\Backupinfo\\AssetTab::class . '::sections';"));
 check('wrench in Setup > Plugins opens the Backup Info settings section', str_contains($setup, "\$PLUGIN_HOOKS['config_page']['backupinfo'] = 'front/pgnsuite.settings.php?section=backupinfo';"));

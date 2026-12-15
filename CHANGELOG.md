@@ -1,5 +1,59 @@
 # Changelog — Backup Info (backupinfo)
 
+## 0.6.1 — 2026-12-15
+
+Final release: the tree of 0.6.1-rc3, confirmed by the user on the VM (2026-12-15). The
+rc1 to rc3 entries below are its content:
+- shared suite r8 loader (the newest active copy of the shared classes wins) and ConfigTab r9;
+- outgoing connections checked against GLPI's server-side URL allowlist;
+- CSV exports through `Csv::neutralizeRow()` on every line;
+- Audit evidence, Failures: Incident and Problem open the ticket;
+- the public mirror's CI fixes brought into this tree.
+
+No database change. The user manual is still the 0.6.0 one plus these notes.
+
+## 0.6.1-rc3 — 2026-12-15 (release candidate)
+
+Replaces rc2, which was never installed on the VM; the rc2 and rc1 entries below still apply.
+
+- **Audit evidence, Failures: Incident and Problem are links** (user, 2026-12-15). "#123" opens
+  that Ticket or Problem in GLPI, for users with the right to see Tickets or Problems; for
+  others it stays plain text. The exports keep the plain "#123".
+- No database change.
+
+## 0.6.1-rc2 — 2026-12-15 (release candidate)
+
+Replaces rc1, which was never installed on the VM; rc1's entry below still applies.
+
+- **Outgoing connections checked against GLPI's server-side URL allowlist**
+  (`GLPI_SERVERSIDE_URL_ALLOWLIST`, as GLPI applies it to its own webhooks and feeds). Before
+  any call to Vinchin or Veeam, the address without port or credentials (scheme, host, path) must
+  pass `Toolbox::isUrlSafe()`; otherwise Sync and Test connection stop with "Connection refused
+  by GLPI: ... is not in the server-side URL allowlist". GLPI's default list accepts any http(s)
+  host, so nothing changes unless the administrator narrowed it. Redirects are never followed.
+  Suite CI rule glpi-outgoing-http-without-url-allowlist.
+- **CSV exports: every line through `Csv::neutralizeRow()`**, header block and column names
+  included. Cells were already neutralized; the call is now explicit, as the suite CI rule
+  glpi-csv-cell-not-neutralized asks. Same file content.
+- **Shared ConfigTab r9** (suite commit 6d07832): the settings sub-nav shows plugin names
+  without versions. Copied byte-identical; Menu r3, AssetTab r3 and load.php unchanged.
+- No database change.
+
+## 0.6.1-rc1 — 2026-12-15 (release candidate)
+
+- **Shared suite r8** (approved by the user 2026-12-15; suite design
+  docs/pgnsuite-r8-loader-design.md): new `lib/pgnsuite/load.php`, ConfigTab r8, Menu r3,
+  AssetTab r3 and the shared settings page, byte-identical to the suite copies. `setup.php` now
+  loads the shared classes through the loader, so the newest copy among the active suite plugins
+  is used, whichever plugin GLPI loads first. The Versions section of the shared settings page
+  shows which copy is running. No change to the Backup Info pages or data.
+- **Public mirror CI fixes brought home.** The mirror's Semgrep fixes of 2026-12-07 were made
+  there only and the 0.6.0 publish overwrote them, so its CI failed. They are now in this tree:
+  JavaScript values in Audit evidence and Backup objects are inlined as `json_encode` with the
+  HEX flags, the section count is cast to int, and the CSV downloads and self-escaping helpers
+  carry a reviewed `nosemgrep` note. Same output on screen.
+- No database change.
+
 ## 0.6.0 — 2026-12-15
 
 Final release: the tree of 0.6.0-rc18, confirmed by the user on the VM (2026-12-15). The
