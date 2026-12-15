@@ -274,6 +274,8 @@ if (($_GET['export'] ?? '') === 'xlsx') {
         // No zip writer: CSV of the Objects sheet.
         header('Content-Type: text/csv; charset=UTF-8');
         header('Content-Disposition: attachment; filename="' . $filename . '.csv"');
+        // CSV download (text/csv, Content-Disposition: attachment): saved by the browser, never rendered as HTML.
+        // nosemgrep: github.semgrep.pgn-suite-echoed-request-glpi
         echo Csv::render($sheets[1]['meta'], ['columns' => $sheets[1]['columns'], 'rows' => $sheets[1]['rows']]);
     }
     exit;
@@ -336,6 +338,8 @@ $view = AuditTable::view('backupinfo-objects', ['columns' => $columns, 'rows' =>
 Html::header(__('Backup objects', 'backupinfo'), '', \GlpiPlugin\Pgnsuite\Menu::SECTOR, 'backupinfo', 'objects');
 \GlpiPlugin\Pgnsuite\Menu::renderSubNav('backupinfo', 'objects');
 
+// SummaryView::render() escapes every value itself (htmlescape); reviewed for the suite CI, 2026-12-07.
+// nosemgrep: github.semgrep.pgn-suite-echoed-request-glpi
 echo SummaryView::render($model, $activeSources, $source, $page, $ages, $oldest, $attentionOn);
 
 echo '<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">';
@@ -361,6 +365,8 @@ if ($narrowLabel !== '') {
 }
 echo '<div class="ms-auto d-flex gap-2">';
 $q = $_GET['filters'][AuditTable::SEARCH] ?? '';
+// TableUi::searchBox() escapes its id and value itself (htmlescape).
+// nosemgrep: github.semgrep.pgn-suite-echoed-request-glpi
 echo TableUi::searchBox('backupinfo-objects-search', is_scalar($q) ? mb_substr(trim((string) $q), 0, 100) : '');
 echo '<a class="btn btn-outline-secondary" href="' . htmlescape($link(['export' => 'xlsx', 'filters' => $_GET['filters'] ?? null, 'sort' => $_GET['sort'] ?? null, 'order' => $_GET['order'] ?? null])) . '"><i class="ti ti-file-spreadsheet me-1"></i>' . __s('Export (Excel)', 'backupinfo') . '</a>';
 echo TableUi::columnsButton('backupinfo-objects-cols');
@@ -377,7 +383,6 @@ echo '</div>';
 
 // GLPI's table calls reloadTab() for sort, pages, page size and filters: here it reloads the page
 // with the next state in the URL (the state buttons start a fresh list).
-$js = static fn(mixed $v): string => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 echo Html::scriptBlock(TableUi::script());
 echo Html::scriptBlock('(() => {
     const T = window.backupinfoTable, root = document.getElementById("backupinfo-objects");
@@ -386,13 +391,13 @@ echo Html::scriptBlock('(() => {
     url.forEach((v, k) => { if (k.startsWith("filters[")) { f.append(k, v); } });
     const st = {filters: f.toString(), sort: url.get("sort") || "", order: url.get("order") || "ASC", start: parseInt(url.get("start") || "0", 10) || 0, limit: url.get("glpilist_limit") || ""};
     window.reloadTab = (add) => {
-        window.location.href = ' . $js($link()) . ' + "&" + T.query(T.step(st, add));
+        window.location.href = ' . json_encode($link(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ' + "&" + T.query(T.step(st, add));
     };
     const box = document.getElementById("backupinfo-objects-search");
     T.bindFilters($(root), (add) => window.reloadTab(add), box);
     T.bindSearch(box, () => st.filters, (add) => window.reloadTab(add));
     if (st.limit) { $(root).find("select[name=list_limit]").val(st.limit); }
-    T.colMenu(store, root, document.getElementById("backupinfo-objects-cols"), ' . $js(__('Show all columns', 'backupinfo')) . ');
+    T.colMenu(store, root, document.getElementById("backupinfo-objects-cols"), ' . json_encode(__('Show all columns', 'backupinfo'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ');
     T.applyCols(store, root);
 })();');
 
