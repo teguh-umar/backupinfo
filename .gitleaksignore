@@ -1,0 +1,2 @@
+# Vinchin console's static request-signing KEY constant, the same in every Vinchin console (see the class header); not a customer secret
+src/Vinchin/Signer.php:generic-api-key:11
