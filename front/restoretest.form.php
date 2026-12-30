@@ -53,7 +53,7 @@ if (isset($_POST['purge']) || isset($_POST['delete'])) {
     Html::redirect(RestoreTest::getSearchURL());
 }
 
-Html::header(RestoreTest::getTypeName(Session::getPluralNumber()), '', \GlpiPlugin\Pgnsuite\Menu::SECTOR, 'backupinfo', 'restoretests');
-\GlpiPlugin\Pgnsuite\Menu::renderSubNav('backupinfo', 'restoretests');
+Html::header(RestoreTest::getTypeName(Session::getPluralNumber()), '', \GlpiPlugin\Berkahsuite\Menu::SECTOR, 'backupinfo', 'restoretests');
+\GlpiPlugin\Berkahsuite\Menu::renderSubNav('backupinfo', 'restoretests');
 $test->display(['id' => $id, 'computers_id' => (int) ($_GET['computers_id'] ?? 0)]);
 Html::footer();

@@ -10,7 +10,7 @@ use GlpiPlugin\Backupinfo\Cron;
 use GlpiPlugin\Backupinfo\Policy;
 use GlpiPlugin\Backupinfo\RightDefinition;
 use GlpiPlugin\Backupinfo\SuiteConfig;
-use GlpiPlugin\Pgnsuite\ConfigTab;
+use GlpiPlugin\Berkahsuite\ConfigTab;
 
 include('../../../inc/includes.php');
 Session::checkRight(RightDefinition::CONFIG, READ);
@@ -45,7 +45,7 @@ if (isset($_POST['sync_now'])) {
     }
     if ($run['fields_error'] !== '') {
         Session::addMessageAfterRedirect(htmlescape($run['fields_error']), false, ERROR);
-    } elseif ($run['results'] !== []) {
+    } elseif ($run['results'] !== [] && Policy::fromConfig()->mode() === Policy::MODE_FIELD) {
         Session::addMessageAfterRedirect(htmlescape(sprintf(__('Computers updated in Fields: %d', 'backupinfo'), $run['touched'])));
     }
     Html::redirect(ConfigTab::getReturnUrl('backupinfo'));
@@ -66,6 +66,26 @@ if (isset($_POST['dryrun_tickets'])) {
         $res['followups'],
         $res['closed']
     )) . ($lines === [] ? '' : '<br>' . implode('<br>', array_map('htmlescape', array_slice($lines, 0, 20)))));
+    Html::redirect(ConfigTab::getReturnUrl('backupinfo'));
+}
+
+if (isset($_POST['dryrun_import']) || isset($_POST['run_import'])) {
+    Session::checkRight(RightDefinition::CONFIG, UPDATE);
+    $dry = !isset($_POST['run_import']);
+    $res = \GlpiPlugin\Backupinfo\FieldsImport::run($dry);
+    foreach ($res['errors'] as $error) {
+        Session::addMessageAfterRedirect(htmlescape($error), false, ERROR);
+    }
+    foreach ($res['warnings'] as $warning) {
+        Session::addMessageAfterRedirect(htmlescape($warning), false, WARNING);
+    }
+    if ($res['plan'] !== null) {
+        $p    = $res['plan'];
+        $text = $dry
+            ? __('Check only, nothing written: %1$d computer(s) would be "Wajib Backup" (%2$d already listed), %3$d old list entries removed, %4$d note(s) imported, %5$d skipped (already noted).', 'backupinfo')
+            : __('Imported: %1$d computer(s) are "Wajib Backup" (%2$d already listed), %3$d old list entries removed, %4$d note(s) imported, %5$d skipped (already noted).', 'backupinfo');
+        Session::addMessageAfterRedirect(htmlescape(sprintf($text, count($p['add']) + count($p['keep']), count($p['keep']), count($p['remove']), count($p['notes']), $p['notes_skipped'])));
+    }
     Html::redirect(ConfigTab::getReturnUrl('backupinfo'));
 }
 
@@ -102,7 +122,13 @@ if (isset($_POST['update'])) {
                 $visible[] = (int) $row['id'];
             }
         }
-        Policy::setManual(array_merge(array_intersect($posted, $visible), array_diff($existing, $visible)));
+        // One by one, so each change reaches the Computer's History.
+        foreach (array_intersect($posted, $visible) as $id) {
+            \GlpiPlugin\Backupinfo\ComputerBackup::setMandatory($id, true);
+        }
+        foreach (array_intersect(array_diff($existing, $posted), $visible) as $id) {
+            \GlpiPlugin\Backupinfo\ComputerBackup::setMandatory($id, false);
+        }
     }
 
     if ($result['errors'] === []) {

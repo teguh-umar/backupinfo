@@ -3,6 +3,7 @@
 require_once __DIR__ . '/install/install.php';
 require_once __DIR__ . '/install/uninstall.php';
 
+use GlpiPlugin\Backupinfo\ComputerBackup;
 use GlpiPlugin\Backupinfo\RightDefinition;
 use GlpiPlugin\Backupinfo\SearchOptions;
 
@@ -16,4 +17,14 @@ function plugin_backupinfo_getAddSearchOptionsNew($itemtype)
         return [];
     }
     return SearchOptions::forItemtype((string) $itemtype);
+}
+
+/** "Set Wajib Backup" on the Computer list, while Backup Info holds it (0.7.0). */
+function plugin_backupinfo_MassiveActions($itemtype)
+{
+    if ($itemtype !== 'Computer' || !Session::haveRight(RightDefinition::VIEW, READ)
+        || !Session::haveRight('computer', UPDATE) || !ComputerBackup::ownsPolicy()) {
+        return [];
+    }
+    return [ComputerBackup::class . MassiveAction::CLASS_ACTION_SEPARATOR . ComputerBackup::ACTION => __('Backup: set Wajib Backup', 'backupinfo')];
 }

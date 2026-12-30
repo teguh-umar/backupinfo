@@ -60,7 +60,7 @@ Written 2026-11-09. The previous handoff (0.3.0 stage 2) is closed; the git hist
   - Never use names, IPs or users from screenshots, PDFs, `python/`, `Source/` or the VM.
 - **Install runs on every upgrade.** Add the `api_version` column behind `fieldExists`, as the existing `$added` list does.
 - **Do not touch:**
-  - `lib/pgnsuite/*.php` and `front/pgnsuite.settings.php`;
+  - `lib/berkahsuite/*.php` and `front/berkahsuite.settings.php`;
   - `python/`, `Source/`, `*.pdf`, `reports/`, `research_notes/`, `graphify-out/`, `CLAUDE.local.md`, `.claude/`, `.graphifyignore`;
   - `docs/manual/`.
 - **Release work is the owner's.** Do not change the version, the CHANGELOG or `tools/build_zip.py`, and do not build a zip.

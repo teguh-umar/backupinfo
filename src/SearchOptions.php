@@ -33,6 +33,8 @@ final class SearchOptions
             ['id' => 8370, 'field' => 'last_backup', 'name' => __('Backup - Last backup', 'backupinfo'), 'datatype' => 'datetime'] + $base,
             ['id' => 8371, 'field' => 'id', 'name' => __('Backup - Backup objects (status: 0 = no backup)', 'backupinfo'), 'datatype' => 'count', 'usehaving' => true] + $base,
             ['id' => 8372, 'field' => 'job_name', 'name' => __('Backup - Job', 'backupinfo'), 'datatype' => 'string'] + $base,
+            ['id' => 8373, 'table' => 'glpi_plugin_backupinfo_policies', 'field' => 'id', 'name' => __('Backup - Wajib Backup (1 = yes, 0 = no)', 'backupinfo'), 'datatype' => 'count', 'usehaving' => true] + $base,
+            ['id' => 8374, 'table' => 'glpi_plugin_backupinfo_notes', 'field' => 'notes', 'name' => __('Backup - Notes', 'backupinfo'), 'datatype' => 'text'] + $base,
         ];
     }
 }

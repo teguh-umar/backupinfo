@@ -38,8 +38,8 @@ check('fallback render escapes HTML', !str_contains($x, '<script>') && str_conta
 
 $page = (string) file_get_contents(BI_ROOT . '/front/manual.php');
 check('page needs the view right', str_contains($page, 'Session::checkRight(RightDefinition::VIEW, READ);'));
-check('page in the shared sector with its sub-nav', str_contains($page, "\\GlpiPlugin\\Pgnsuite\\Menu::SECTOR, 'backupinfo', 'manual');")
-    && str_contains($page, "\\GlpiPlugin\\Pgnsuite\\Menu::renderSubNav('backupinfo', 'manual');"));
+check('page in the shared sector with its sub-nav', str_contains($page, "\\GlpiPlugin\\Berkahsuite\\Menu::SECTOR, 'backupinfo', 'manual');")
+    && str_contains($page, "\\GlpiPlugin\\Berkahsuite\\Menu::renderSubNav('backupinfo', 'manual');"));
 check('page renders Manual::body with the plugin version', str_contains($page, 'Manual::body(Manual::read(), PLUGIN_BACKUPINFO_VERSION)'));
 
 $menu = (string) file_get_contents(BI_ROOT . '/src/Menu.php');

@@ -74,7 +74,7 @@ final class CoveragePage
                 . (int) $c['expired'] . '</td><td>' . (int) $c['none'] . '</td></tr></table>';
         }
         $rpo = Rpo::of($rpoHours);
-        echo '<div class="text-muted mt-2">' . htmlescape(sprintf(__('Policy: %1$s. RPO: job schedule + %2$d h, or %3$d h when the schedule is unknown.', 'backupinfo'), $policyMode === Policy::MODE_MANUAL ? __('manual list', 'backupinfo') : __('"Wajib Backup" field', 'backupinfo'), $rpo->graceHours, $rpo->globalHours)) . '</div>';
+        echo '<div class="text-muted mt-2">' . htmlescape(sprintf(__('Policy: %1$s. RPO: job schedule + %2$d h, or %3$d h when the schedule is unknown.', 'backupinfo'), $policyMode === Policy::MODE_MANUAL ? __('"Wajib Backup" in Backup Info', 'backupinfo') : __('"Wajib Backup" in Fields', 'backupinfo'), $rpo->graceHours, $rpo->globalHours)) . '</div>';
         echo '</div></div>';
 
         echo '<h3>' . __s('Must be backed up, but not protected', 'backupinfo') . '</h3>';

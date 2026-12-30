@@ -275,7 +275,7 @@ if (($_GET['export'] ?? '') === 'xlsx') {
         header('Content-Type: text/csv; charset=UTF-8');
         header('Content-Disposition: attachment; filename="' . $filename . '.csv"');
         // CSV download (text/csv, Content-Disposition: attachment): saved by the browser, never rendered as HTML.
-        // nosemgrep: github.semgrep.pgn-suite-echoed-request-glpi
+        // nosemgrep: github.semgrep.pgn-suite-echoed-request-glpi, github.semgrep.berkah-suite-echoed-request-glpi
         echo Csv::render($sheets[1]['meta'], ['columns' => $sheets[1]['columns'], 'rows' => $sheets[1]['rows']]);
     }
     exit;
@@ -335,11 +335,11 @@ $view = AuditTable::view('backupinfo-objects', ['columns' => $columns, 'rows' =>
         },
     ]);
 
-Html::header(__('Backup objects', 'backupinfo'), '', \GlpiPlugin\Pgnsuite\Menu::SECTOR, 'backupinfo', 'objects');
-\GlpiPlugin\Pgnsuite\Menu::renderSubNav('backupinfo', 'objects');
+Html::header(__('Backup objects', 'backupinfo'), '', \GlpiPlugin\Berkahsuite\Menu::SECTOR, 'backupinfo', 'objects');
+\GlpiPlugin\Berkahsuite\Menu::renderSubNav('backupinfo', 'objects');
 
 // SummaryView::render() escapes every value itself (htmlescape); reviewed for the suite CI, 2026-12-07.
-// nosemgrep: github.semgrep.pgn-suite-echoed-request-glpi
+// nosemgrep: github.semgrep.pgn-suite-echoed-request-glpi, github.semgrep.berkah-suite-echoed-request-glpi
 echo SummaryView::render($model, $activeSources, $source, $page, $ages, $oldest, $attentionOn);
 
 echo '<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">';
@@ -366,7 +366,7 @@ if ($narrowLabel !== '') {
 echo '<div class="ms-auto d-flex gap-2">';
 $q = $_GET['filters'][AuditTable::SEARCH] ?? '';
 // TableUi::searchBox() escapes its id and value itself (htmlescape).
-// nosemgrep: github.semgrep.pgn-suite-echoed-request-glpi
+// nosemgrep: github.semgrep.pgn-suite-echoed-request-glpi, github.semgrep.berkah-suite-echoed-request-glpi
 echo TableUi::searchBox('backupinfo-objects-search', is_scalar($q) ? mb_substr(trim((string) $q), 0, 100) : '');
 echo '<a class="btn btn-outline-secondary" href="' . htmlescape($link(['export' => 'xlsx', 'filters' => $_GET['filters'] ?? null, 'sort' => $_GET['sort'] ?? null, 'order' => $_GET['order'] ?? null])) . '"><i class="ti ti-file-spreadsheet me-1"></i>' . __s('Export (Excel)', 'backupinfo') . '</a>';
 echo TableUi::columnsButton('backupinfo-objects-cols');

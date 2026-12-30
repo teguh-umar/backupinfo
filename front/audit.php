@@ -91,7 +91,7 @@ if ($export === 'all' || in_array($export, AuditPage::SECTIONS, true)) {
     header('Content-Disposition: attachment; filename="backupinfo-' . $key . '-' . $period['key'] . '.csv"');
     header('Cache-Control: no-store');
     // CSV download (text/csv, Content-Disposition: attachment): saved by the browser, never rendered as HTML.
-    // nosemgrep: github.semgrep.pgn-suite-echoed-request-glpi
+    // nosemgrep: github.semgrep.pgn-suite-echoed-request-glpi, github.semgrep.berkah-suite-echoed-request-glpi
     echo Csv::render($head, $section);
     exit;
 }
@@ -173,8 +173,8 @@ if (isset($_GET['section'])) {
     exit;
 }
 
-Html::header(__('Audit evidence', 'backupinfo'), '', \GlpiPlugin\Pgnsuite\Menu::SECTOR, 'backupinfo', 'audit');
-\GlpiPlugin\Pgnsuite\Menu::renderSubNav('backupinfo', 'audit');
+Html::header(__('Audit evidence', 'backupinfo'), '', \GlpiPlugin\Berkahsuite\Menu::SECTOR, 'backupinfo', 'audit');
+\GlpiPlugin\Berkahsuite\Menu::renderSubNav('backupinfo', 'audit');
 
 $exportUrl = static fn(string $what, string $format = ''): string => $self . '?' . http_build_query(
     $keep + ['export' => $what] + ($format !== '' ? ['format' => $format] : [])

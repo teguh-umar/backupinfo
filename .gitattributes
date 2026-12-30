@@ -10,3 +10,11 @@ AGENTS.md export-ignore
 CHARTER.md export-ignore -text
 CITATION.cff export-ignore
 SECURITY.md export-ignore -text
+
+# CI files of the public mirror (teguh-umar/backupinfo), kept here so a publish never overwrites them;
+# not in the plugin zip. LF, as on GitHub.
+.github/** export-ignore -text
+.gitleaksignore export-ignore -text
+# Berkah Suite shared copies (r10), byte-identical to shared/berkahsuite
+lib/berkahsuite/*.php -text
+front/berkahsuite.settings.php -text

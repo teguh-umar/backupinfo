@@ -22,10 +22,10 @@ class SuiteConfig
     public const RPO_MIN = 1;
     public const RPO_MAX = 720;
 
-    private const FIELD_KEYS = ['fields_container', 'fields_status_field', 'fields_media_field', 'fields_mandatory_field'];
+    private const FIELD_KEYS = ['fields_container', 'fields_status_field', 'fields_media_field', 'fields_mandatory_field', 'fields_notes_field'];
 
     /**
-     * Section provider for the shared ICT Tools settings page (pgnsuite_config_section).
+     * Section provider for the shared ICT Tools settings page (berkahsuite_config_section).
      * Returns null when the current user may not see the section.
      */
     public static function section(): ?array
@@ -187,8 +187,10 @@ class SuiteConfig
         $cfg     = Config::getConfigurationValues(self::CONTEXT, array_merge(['rpo_hours', 'rpo_grace_hours', 'policy_mode', 'restore_interval_months', 'run_keep_months', 'own_ips'], self::FIELD_KEYS));
         $bridge  = FieldsBridge::fromConfig();
 
-        $problems  = $bridge->problems();
-        $fieldsBad = !$bridge->available() || $problems !== [];
+        // Fields is only written while it still holds the policy (old mode).
+        $ownPolicy = ($cfg['policy_mode'] ?? '') === Policy::MODE_MANUAL;
+        $problems  = $ownPolicy ? [] : $bridge->problems();
+        $fieldsBad = !$ownPolicy && (!$bridge->available() || $problems !== []);
         $editing   = isset($_GET[self::CONNECTION_PARAM]);
         // 0.5.0-rc1: the user manual (suite rule 2026-11-09).
         echo '<p class="mb-3"><a href="' . htmlescape(Html::getPrefixedUrl('/plugins/backupinfo/front/manual.php')) . '">'
@@ -236,12 +238,12 @@ class SuiteConfig
         $mode = (string) ($cfg['policy_mode'] ?? Policy::MODE_FIELD) === Policy::MODE_MANUAL ? Policy::MODE_MANUAL : Policy::MODE_FIELD;
         echo '<div class="mb-3"><label class="form-label">' . __s('Which computers must be backed up', 'backupinfo') . '</label>';
         Dropdown::showFromArray('policy_mode', [
-            Policy::MODE_FIELD  => __('The "Wajib Backup" Fields value (set by people)', 'backupinfo'),
-            Policy::MODE_MANUAL => __('The manual list below', 'backupinfo'),
+            Policy::MODE_MANUAL => __('Backup Info: "Wajib Backup" on each computer (Backup tab, or the list below)', 'backupinfo'),
+            Policy::MODE_FIELD  => __('Old: the "Wajib Backup" value of the Fields plugin', 'backupinfo'),
         ], ['value' => $mode, 'width' => '100%', 'readonly' => !$canedit]);
         echo '</div>';
 
-        echo '<div class="mb-3"><label class="form-label">' . __s('Manual list (used in "manual list" mode)', 'backupinfo') . '</label>';
+        echo '<div class="mb-3"><label class="form-label">' . __s('Computers that must be backed up (Backup Info mode)', 'backupinfo') . '</label>';
         echo Html::hidden('_manual_present', ['value' => 1]);
         // 'value', not 'values': for multiple, Dropdown::show() copies value into values (11.0.5).
         Computer::dropdown([
@@ -278,6 +280,7 @@ class SuiteConfig
             'fields_status_field'    => __('"Backup Status" field (Yes/No, written by the sync)', 'backupinfo'),
             'fields_media_field'     => __('"Backup Media - Content" field (dropdown or text, written by the sync)', 'backupinfo'),
             'fields_mandatory_field' => __('"Wajib Backup" field (Yes/No, read only, set by people)', 'backupinfo'),
+            'fields_notes_field'     => __('Notes field (read once by the import; blank = the field labelled "Notes")', 'backupinfo'),
         ];
         foreach ($roles as $key => $label) {
             $saved   = trim((string) ($cfg[$key] ?? ''));
@@ -293,6 +296,7 @@ class SuiteConfig
             echo '</div>';
         }
         self::saveButtons($canedit, false);
+        self::importCard($canedit);
         echo '</div>';
 
         echo '<div class="tab-pane" id="backupinfo-tab-tickets" role="tabpanel">';
@@ -303,6 +307,22 @@ class SuiteConfig
         Html::closeForm();
         echo '</div></div>'; // card-body, card
         echo self::tabScript($editing);
+    }
+
+    /** 0.7.0: the one-time move of "Wajib Backup" and Notes from Fields into Backup Info. */
+    private static function importCard(bool $canedit): void
+    {
+        $done = (string) (Config::getConfigurationValues(self::CONTEXT, [FieldsImport::DONE_KEY])[FieldsImport::DONE_KEY] ?? '');
+        echo '<hr><h4>' . __s('Move to Backup Info', 'backupinfo') . '</h4>';
+        if ($done !== '') {
+            echo '<p class="text-muted">' . htmlescape(sprintf(__('Imported on %s. "Wajib Backup" and notes are now set on each computer\'s Backup tab.', 'backupinfo'), $done)) . '</p>';
+            return;
+        }
+        echo '<p class="text-muted">' . __s('Copies "Wajib Backup" and Notes from Fields into Backup Info, once. Fields data is not changed. Afterwards the sync no longer writes to Fields. Save the Fields mapping first.', 'backupinfo') . '</p>';
+        if ($canedit) {
+            echo '<div class="mb-3">' . Html::submit(__('Check the import (nothing is written)', 'backupinfo'), ['name' => 'dryrun_import', 'class' => 'btn btn-outline-secondary'])
+                . ' ' . Html::submit(__('Import now', 'backupinfo'), ['name' => 'run_import', 'class' => 'btn btn-outline-primary']) . '</div>';
+        }
     }
 
     /** Pure: the tab bar. Fields gets a warning mark when the sync cannot write Fields. */
@@ -417,7 +437,7 @@ class SuiteConfig
     /** Absolute URL of this section on the settings page (for redirects from front/ controllers). */
     public static function sectionUrl(?int $connectionId = null): string
     {
-        $base = \GlpiPlugin\Pgnsuite\ConfigTab::getReturnUrl(self::SECTION);
+        $base = \GlpiPlugin\Berkahsuite\ConfigTab::getReturnUrl(self::SECTION);
         return $base . (str_contains($base, '?') ? '&' : '?') . substr(self::connectionLink($connectionId), 1);
     }
 

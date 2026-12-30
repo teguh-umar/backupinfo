@@ -21,25 +21,25 @@ $read = static fn (string $rel): string => (string) @file_get_contents(BI_ROOT .
 // ---- Asset tab: a "Backup" section of the shared ICT Tools tab on Computer ----
 $setup = $read('setup.php');
 // Suite r8: the shared loader picks the newest copy among the active suite plugins.
-check('r8: shared loader required once, before the shared classes', substr_count($setup, "require_once __DIR__ . '/lib/pgnsuite/load.php';") === 1
-    && strpos($setup, 'lib/pgnsuite/load.php') < strpos($setup, "Pgnsuite\\load('Menu', __DIR__)"));
+check('r8: shared loader required once, before the shared classes', substr_count($setup, "require_once __DIR__ . '/lib/berkahsuite/load.php';") === 1
+    && strpos($setup, 'lib/berkahsuite/load.php') < strpos($setup, "Berkahsuite\\load('Menu', __DIR__)"));
 foreach (['Menu', 'ConfigTab', 'AssetTab'] as $cls) {
-    check("r8: $cls through the loader, no class_exists block", str_contains($setup, "\\GlpiPlugin\\Pgnsuite\\load('$cls', __DIR__);")
-        && !str_contains($setup, "class_exists(\\GlpiPlugin\\Pgnsuite\\$cls::class") && !str_contains($setup, "lib/pgnsuite/$cls.php"));
+    check("r8: $cls through the loader, no class_exists block", str_contains($setup, "\\GlpiPlugin\\Berkahsuite\\load('$cls', __DIR__);")
+        && !str_contains($setup, "class_exists(\\GlpiPlugin\\Berkahsuite\\$cls::class") && !str_contains($setup, "lib/berkahsuite/$cls.php"));
 }
-check('r8: load.php shipped and pinned by the zip build', is_file(BI_ROOT . '/lib/pgnsuite/load.php') && str_contains($read('tools/build_zip.py'), "'lib/pgnsuite/load.php': 'load.php'"));
+check('r8: load.php shipped and pinned by the zip build', is_file(BI_ROOT . '/lib/berkahsuite/load.php') && str_contains($read('tools/build_zip.py'), "'lib/berkahsuite/load.php': 'load.php'"));
 
 // Mirror CI (Semgrep echoed-request): JS values inlined as json_encode with the HEX flags, CSV and self-escaping echoes annotated.
 foreach (['front/audit.php', 'front/objects.php'] as $f) {
     $src = $read($f);
     check("CI: $f has no js() helper", !str_contains($src, '$js(') && str_contains($src, 'JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT'));
-    check("CI: $f CSV echo annotated", (bool) preg_match('/nosemgrep: github\.semgrep\.pgn-suite-echoed-request-glpi\r?\n\s*echo Csv::render\(/', $src));
+    check("CI: $f CSV echo annotated", (bool) preg_match('/nosemgrep: github\.semgrep\.pgn-suite-echoed-request-glpi, github\.semgrep\.berkah-suite-echoed-request-glpi\r?\n\s*echo Csv::render\(/', $src));
 }
 check('CI: audit section count cast to int', str_contains($read('front/audit.php'), 'data-count="\' . (int) $total . \'"'));
-check('CI: objects SummaryView and searchBox echoes annotated', substr_count($read('front/objects.php'), 'nosemgrep: github.semgrep.pgn-suite-echoed-request-glpi') === 3);
-check('shared AssetTab registered on Computer', str_contains($setup, "\\GlpiPlugin\\Pgnsuite\\AssetTab::register(['Computer']);"));
-check('backupinfo asset section provider hooked', str_contains($setup, "\$PLUGIN_HOOKS[\\GlpiPlugin\\Pgnsuite\\AssetTab::HOOK]['backupinfo'] = \\GlpiPlugin\\Backupinfo\\AssetTab::class . '::sections';"));
-check('wrench in Setup > Plugins opens the Backup Info settings section', str_contains($setup, "\$PLUGIN_HOOKS['config_page']['backupinfo'] = 'front/pgnsuite.settings.php?section=backupinfo';"));
+check('CI: objects SummaryView and searchBox echoes annotated', substr_count($read('front/objects.php'), 'nosemgrep: github.semgrep.pgn-suite-echoed-request-glpi, github.semgrep.berkah-suite-echoed-request-glpi') === 3);
+check('shared AssetTab registered on Computer', str_contains($setup, "\\GlpiPlugin\\Berkahsuite\\AssetTab::register(['Computer']);"));
+check('backupinfo asset section provider hooked', str_contains($setup, "\$PLUGIN_HOOKS[\\GlpiPlugin\\Berkahsuite\\AssetTab::HOOK]['backupinfo'] = \\GlpiPlugin\\Backupinfo\\AssetTab::class . '::sections';"));
+check('wrench in Setup > Plugins opens the Backup Info settings section', str_contains($setup, "\$PLUGIN_HOOKS['config_page']['backupinfo'] = 'front/berkahsuite.settings.php?section=backupinfo';"));
 check('no own addtabon on Computer', !preg_match("/addtabon'\\s*=>\\s*\\[[^\\]]*'Computer'/", $setup));
 
 $tab = $read('src/AssetTab.php');
@@ -139,7 +139,8 @@ check('config.php: save needs config UPDATE', (bool) preg_match("/isset\\(\\\$_P
 check('config.php: sync now runs the cron code path', str_contains($cfg, 'Cron::runSync('));
 check('config.php: returns to the suite section', substr_count($cfg, "ConfigTab::getReturnUrl('backupinfo')") >= 2);
 check('config.php: no own CSRF re-check (kernel already checked it)', !str_contains($cfg, 'checkCSRF'));
-check('config.php: saves the manual list only with UPDATE', str_contains($cfg, 'Policy::setManual('));
+check('config.php: saves the manual list only with UPDATE, one computer at a time (History)', str_contains($cfg, 'ComputerBackup::setMandatory($id, true)')
+    && str_contains($cfg, 'ComputerBackup::setMandatory($id, false)'));
 check('plugin is CSRF compliant', str_contains($setup, "\$PLUGIN_HOOKS['csrf_compliant']['backupinfo'] = true;"));
 
 $cron = $read('src/Cron.php');
@@ -164,7 +165,7 @@ foreach ($fronts as $file => $right) {
 }
 foreach (['coverage.php' => 'coverage', 'objects.php' => 'objects', 'probe.php' => 'probe'] as $file => $opt) {
     $src = $read('front/' . $file);
-    check("{$file}: header in the shared sector + sub-nav", (bool) preg_match("/Html::header\\([^;]*Menu::SECTOR, 'backupinfo', '{$opt}'\\);\\s*\\\\GlpiPlugin\\\\Pgnsuite\\\\Menu::renderSubNav\\('backupinfo', '{$opt}'\\);/", $src));
+    check("{$file}: header in the shared sector + sub-nav", (bool) preg_match("/Html::header\\([^;]*Menu::SECTOR, 'backupinfo', '{$opt}'\\);\\s*\\\\GlpiPlugin\\\\Berkahsuite\\\\Menu::renderSubNav\\('backupinfo', '{$opt}'\\);/", $src));
     check("{$file}: footer", str_contains($src, 'Html::footer();'));
 }
 

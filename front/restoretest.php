@@ -12,8 +12,8 @@ use GlpiPlugin\Backupinfo\RightDefinition;
 include('../../../inc/includes.php');
 Session::checkRight(RightDefinition::RESTORETEST, READ);
 
-Html::header(RestoreTest::getTypeName(Session::getPluralNumber()), '', \GlpiPlugin\Pgnsuite\Menu::SECTOR, 'backupinfo', 'restoretests');
-\GlpiPlugin\Pgnsuite\Menu::renderSubNav('backupinfo', 'restoretests');
+Html::header(RestoreTest::getTypeName(Session::getPluralNumber()), '', \GlpiPlugin\Berkahsuite\Menu::SECTOR, 'backupinfo', 'restoretests');
+\GlpiPlugin\Berkahsuite\Menu::renderSubNav('backupinfo', 'restoretests');
 
 $criteria = $_GET['criteria'] ?? null;
 $q = is_array($criteria) && count($criteria) === 1 && (($criteria[0]['field'] ?? '') === 'view') && is_scalar($criteria[0]['value'] ?? null)

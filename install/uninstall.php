@@ -15,6 +15,7 @@ function plugin_backupinfo_uninstall()
         'glpi_plugin_backupinfo_restoreintervals',
         'glpi_plugin_backupinfo_rpooverrides',
         'glpi_plugin_backupinfo_policies',
+        'glpi_plugin_backupinfo_notes',
         'glpi_plugin_backupinfo_objects',
         'glpi_plugin_backupinfo_mappings',
         'glpi_plugin_backupinfo_storages',

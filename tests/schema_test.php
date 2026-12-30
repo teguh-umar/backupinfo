@@ -22,6 +22,7 @@ $tables = [
     'glpi_plugin_backupinfo_restoreintervals' => ['id', 'computers_id', 'months'],
     // 0.6.0-rc6: per-Computer RPO override
     'glpi_plugin_backupinfo_rpooverrides' => ['id', 'computers_id', 'hours'],
+    'glpi_plugin_backupinfo_notes' => ['id', 'itemtype', 'items_id', 'notes', 'users_id', 'date_mod'],
     // 0.3.0-rc5: copy runs, job/system logs and system alarms kept after Vinchin purges them
     'glpi_plugin_backupinfo_events' => ['id', 'connections_id', 'kind', 'event_time', 'fingerprint', 'data', 'date_creation'],
     'glpi_plugin_backupinfo_snapshots' => ['id', 'connections_id', 'kind', 'snap_date', 'taken_at', 'data'],
@@ -101,7 +102,7 @@ check('rpo_grace_hours default 24', (bool) preg_match("/'rpo_grace_hours'\s*=>\s
 check('objects table has schedule_hours (NULL = unknown)', str_contains($install, '`schedule_hours` int unsigned DEFAULT NULL,'));
 check('upgrade adds schedule_hours behind fieldExists', (bool) preg_match("/fieldExists\\('glpi_plugin_backupinfo_objects', 'schedule_hours'\\)\\) \\{\\s*\\/\\/[^\\n]*\\n\\s*\\\$DB->doQuery\\(\"ALTER TABLE `glpi_plugin_backupinfo_objects` ADD COLUMN `schedule_hours`/", $install));
 check('rpo_hours default 26', (bool) preg_match("/'rpo_hours'\s*=>\s*(26|'26')/", $install));
-check('policy_mode default field', (bool) preg_match("/'policy_mode'\s*=>\s*'field'/", $install));
+check('policy_mode default manual on new installs (0.7.0: Backup Info holds the policy)', (bool) preg_match("/'policy_mode'\s*=>\s*'manual'/", $install));
 check('defaults only written for keys missing from current values',
     str_contains($install, 'getConfigurationValues($ctx, array_keys($defaults))')
     && str_contains($install, 'array_diff_key($defaults, $current)')

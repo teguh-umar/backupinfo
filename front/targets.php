@@ -63,8 +63,8 @@ if ($export === 'xlsx' || $export === 'csv') {
     exit;
 }
 
-Html::header(__('Backup targets', 'backupinfo'), '', \GlpiPlugin\Pgnsuite\Menu::SECTOR, 'backupinfo', 'targets');
-\GlpiPlugin\Pgnsuite\Menu::renderSubNav('backupinfo', 'targets');
+Html::header(__('Backup targets', 'backupinfo'), '', \GlpiPlugin\Berkahsuite\Menu::SECTOR, 'backupinfo', 'targets');
+\GlpiPlugin\Berkahsuite\Menu::renderSubNav('backupinfo', 'targets');
 
 $self = Html::getPrefixedUrl('/plugins/backupinfo/front/targets.php');
 echo '<div class="container-fluid">';

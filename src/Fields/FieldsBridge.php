@@ -30,6 +30,7 @@ class FieldsBridge
         'status'    => ['key' => 'fields_status_field', 'label' => 'Backup Status', 'types' => ['yesno']],
         'media'     => ['key' => 'fields_media_field', 'label' => 'Backup Media - Content', 'types' => ['dropdown', 'text', 'textarea']],
         'mandatory' => ['key' => 'fields_mandatory_field', 'label' => 'Wajib Backup', 'types' => ['yesno']],
+        'notes'     => ['key' => 'fields_notes_field', 'label' => 'Notes', 'types' => ['textarea', 'richtext', 'text']],
     ];
 
     private FieldsGateway $gateway;
@@ -47,7 +48,7 @@ class FieldsBridge
     public static function fromConfig(): self
     {
         return new self(Config::getConfigurationValues(self::CONFIG_CONTEXT, [
-            'fields_container', 'fields_status_field', 'fields_media_field', 'fields_mandatory_field',
+            'fields_container', 'fields_status_field', 'fields_media_field', 'fields_mandatory_field', 'fields_notes_field',
         ]));
     }
 
@@ -154,6 +155,49 @@ class FieldsBridge
             sort($ids);
             return $ids;
         }, []);
+    }
+
+    /** Why "Wajib Backup" cannot be read (empty when it can), for the one-time import. */
+    public function mandatoryProblems(): array
+    {
+        return $this->safely(function (): array {
+            [$container, $problem] = $this->resolveContainer(self::ITEMTYPE);
+            if ($container === null) {
+                return [$problem];
+            }
+            [$field, $problem] = $this->resolveField($container, 'mandatory');
+            return $field === null ? [$problem] : [];
+        }, ['Fields could not be inspected (see the backupinfo log).']);
+    }
+
+    /**
+     * Raw notes of these Computers, for the one-time import. The field is the configured one,
+     * else the field labelled "Notes". Read-only.
+     *
+     * @param list<int> $ids
+     * @return array{0: array<int, string>, 1: ?string} [notes by Computer id, problem]
+     */
+    public function notes(array $ids): array
+    {
+        return $this->safely(function () use ($ids): array {
+            [$container, $problem] = $this->resolveContainer(self::ITEMTYPE);
+            if ($container === null) {
+                return [[], $problem];
+            }
+            [$field, $problem] = $this->resolveField($container, 'notes');
+            if ($field === null) {
+                return [[], $problem];
+            }
+            $out = [];
+            foreach ($ids as $id) {
+                $row   = $this->gateway->currentValues(self::ITEMTYPE, $container['name'], $id) ?? [];
+                $value = (string) ($row[self::column($field)] ?? '');
+                if ($value !== '') {
+                    $out[$id] = $value;
+                }
+            }
+            return [$out, null];
+        }, [[], 'Fields notes could not be read (see the backupinfo log).']);
     }
 
     /**
@@ -332,6 +376,9 @@ class FieldsBridge
         }
         $label  = self::ROLES[$role]['label'];
         $wanted = $this->configValue($role);
+        if ($wanted === '' && $role === 'notes') {
+            $wanted = $label;
+        }
         if ($wanted === '') {
             return [null, sprintf('No Fields field is set for "%s".', $label)];
         }

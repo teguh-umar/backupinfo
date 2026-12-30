@@ -1,5 +1,44 @@
 # Changelog — Backup Info (backupinfo)
 
+## 0.7.0-rc2 (release candidate)
+
+- **Document heading "Backup Info"** (user, 2026-12-30), so restore-test evidence is easy to find in
+  Management > Documents (filter on Heading). Install makes the heading once, or reuses a root heading
+  with that name, and keeps its id, so it can be renamed in Setup > Dropdowns > Document headings.
+- A Document linked to a restore test (uploaded in its Documents tab, or the PDF made from a Vinchin
+  verification) gets the heading when it has none. A heading chosen by a person is not changed.
+- Documents already linked get the heading once at the upgrade. The change shows in each document's
+  History. Uninstall keeps the heading, so the documents keep it.
+- Deleting a restore test still keeps its documents; only the link goes (core GLPI behaviour).
+
+## 0.7.0-rc1 (release candidate)
+
+Includes 0.6.2-rc1 below (Berkah Suite rename), which was not built as a zip.
+
+- **"Wajib Backup" and backup notes move into Backup Info** (user, 2026-12-29). They are set on the
+  computer's Backup tab (with update on the computer), and every change is written to its History.
+- **Set Wajib Backup on many computers:** massive action on the Computer list. New search columns
+  "Backup - Wajib Backup" and "Backup - Notes".
+- **One-time import** (Setup > Backup Info > Fields mapping): check first, then import. It copies
+  "Wajib Backup" and Notes from Fields; notes become plain text (formatting and images stay only in
+  Fields). Fields data is not changed or deleted. Until the import, nothing changes.
+- **After the import the sync no longer writes to Fields.** "Backup Status" and "Backup Media" are
+  not copied: the Backup tab shows the status, jobs and storage from the sync itself.
+- Database: new table `glpi_plugin_backupinfo_notes`. New installs start in the Backup Info mode.
+
+## 0.6.2-rc1 (unreleased)
+
+- **Berkah Suite for GLPI, shared r10** (rename phase 2; suite plan `docs/berkah-suite-rename-plan.md`). The
+  shared suite classes now live in `lib/berkahsuite/` under the namespace `GlpiPlugin\Berkahsuite` (ConfigTab r10,
+  Menu r4, AssetTab r4, loader r2), and the settings page is `front/berkahsuite.settings.php`. Hooks, the config
+  context and the menu sector are named `berkahsuite`. Behaviour is unchanged:
+  - the suite settings (menu label, version check) are copied once from the old `pgnsuite` context;
+  - `lib/pgnsuite/` keeps only transition bridges, so a suite plugin still on r9 shows one menu and one Setup
+    entry, not two;
+  - r10 also reads the old hook names, and the old settings address still opens the page where this plugin had it.
+- Its four `nosemgrep` markers on CSV and summary echoes name both rule ids (`pgn-suite-echoed-request-glpi` and `berkah-suite-echoed-request-glpi`), so CI stays green before and after the suite CI template renames the rule. Checked with Semgrep: both ids suppressed; without the markers the new rule finds all three echoes in front/objects.php.
+- Charter 1.2. Patch version: the rename changes no behaviour, so the manual stays current.
+
 ## 0.6.1 — 2026-12-15
 
 Final release: the tree of 0.6.1-rc3, confirmed by the user on the VM (2026-12-15). The
@@ -10,7 +49,7 @@ rc1 to rc3 entries below are its content:
 - Audit evidence, Failures: Incident and Problem open the ticket;
 - the public mirror's CI fixes brought into this tree.
 
-No database change. The user manual is still the 0.6.0 one plus these notes.
+No database change. The user manual documents the 0.6.1 features and status.
 
 ## 0.6.1-rc3 — 2026-12-15 (release candidate)
 

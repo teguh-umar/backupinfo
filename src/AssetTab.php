@@ -9,7 +9,7 @@ use Html;
 use Session;
 
 /**
- * "Backup" section of the shared ICT Tools asset tab (lib/pgnsuite/AssetTab.php) on
+ * "Backup" section of the shared ICT Tools asset tab (lib/berkahsuite/AssetTab.php) on
  * Computer. A summary, no pager (hub §5): newest MAX_ROWS objects and a
  * "showing N of M" line.
  */
@@ -76,10 +76,11 @@ final class AssetTab
                 . htmlescape(Html::convDateTime(date('Y-m-d H:i:s', $newest)))
                 . '</strong> (' . htmlescape(sprintf(__('%s ago', 'backupinfo'), self::age($now - $newest))) . ')</span>';
         }
-        echo '<span>' . __s('Must be backed up', 'backupinfo') . ': <strong>' . ($mandatory ? __s('Yes') : __s('No')) . '</strong></span>';
+        echo '<span>' . __s('Wajib Backup', 'backupinfo') . ': <strong>' . ($mandatory ? __s('Yes') : __s('No')) . '</strong></span>';
         echo '<span class="text-muted">' . __s('Last sync', 'backupinfo') . ': '
             . htmlescape($lastSync !== '' ? Html::convDateTime($lastSync) : __('never', 'backupinfo')) . '</span>';
         echo '</div>';
+        self::renderBackupForm($item, $mandatory);
 
         if ($objects === []) {
             echo '<div class="text-muted">' . __s('No backup object is matched to this computer.', 'backupinfo') . '</div>';
@@ -129,6 +130,38 @@ final class AssetTab
         self::renderRpoForm($id);
         self::renderRestore($item);
         echo '</div>';
+    }
+
+    /** "Wajib Backup" and notes, held by Backup Info (0.7.0). Editable with update on the Computer. */
+    private static function renderBackupForm(CommonDBTM $item, bool $mandatory): void
+    {
+        $id = (int) $item->getID();
+        try {
+            $own   = ComputerBackup::ownsPolicy();
+            $notes = ComputerBackup::notes($id);
+        } catch (\Throwable $e) {
+            return; // never break the asset form
+        }
+        if (!$item->can($id, UPDATE)) {
+            if ($notes !== '') {
+                echo '<div class="mb-3"><strong>' . __s('Backup notes', 'backupinfo') . '</strong><div style="white-space: pre-wrap">' . htmlescape($notes) . '</div></div>';
+            }
+            return;
+        }
+        echo '<form method="post" class="mb-3" action="' . htmlescape(Html::getPrefixedUrl('/plugins/backupinfo/front/computer.form.php')) . '">';
+        if ($own) {
+            echo '<div class="d-flex gap-2 align-items-center mb-2"><label for="backupinfo-mandatory-' . $id . '">' . __s('Wajib Backup', 'backupinfo') . '</label>'
+                . '<select class="form-select" style="max-width: 8rem" id="backupinfo-mandatory-' . $id . '" name="backupinfo_mandatory">'
+                . '<option value="0"' . ($mandatory ? '' : ' selected') . '>' . __s('No') . '</option>'
+                . '<option value="1"' . ($mandatory ? ' selected' : '') . '>' . __s('Yes') . '</option></select></div>';
+        } else {
+            echo '<div class="text-muted mb-2">' . __s('"Wajib Backup" is still set in the Fields plugin (see Setup > Backup Info > Fields mapping to move it here).', 'backupinfo') . '</div>';
+        }
+        echo '<label class="form-label" for="backupinfo-notes-' . $id . '">' . __s('Backup notes', 'backupinfo') . '</label>'
+            . '<textarea class="form-control mb-2" rows="3" maxlength="' . ComputerBackup::NOTES_MAX . '" id="backupinfo-notes-' . $id . '" name="backupinfo_notes">' . htmlescape($notes) . '</textarea>';
+        echo Html::hidden('computers_id', ['value' => $id]);
+        echo Html::submit(_sx('button', 'Save'), ['name' => 'set_backup', 'class' => 'btn btn-sm btn-primary']);
+        Html::closeForm();
     }
 
     /** The per-Computer RPO override, for config editors (0.6.0-rc6). */

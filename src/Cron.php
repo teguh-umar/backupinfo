@@ -156,7 +156,9 @@ final class Cron extends \CommonGLPI
 
         $fieldsError = '';
         $touched     = self::applyFields($out['affected'], $now, $fieldsError);
-        $log($fieldsError === '' ? sprintf('assets updated in Fields: %d', $touched) : 'Fields update failed: ' . $fieldsError);
+        if (Policy::fromConfig()->mode() === Policy::MODE_FIELD) {
+            $log($fieldsError === '' ? sprintf('assets updated in Fields: %d', $touched) : 'Fields update failed: ' . $fieldsError);
+        }
 
         return ['results' => $out['results'], 'fetched' => $fetched, 'touched' => $touched, 'fields_error' => $fieldsError];
     }
@@ -171,6 +173,10 @@ final class Cron extends \CommonGLPI
     {
         $error = '';
         try {
+            // From 0.7.0 Backup Info holds the data itself: nothing is written to Fields.
+            if (Policy::fromConfig()->mode() !== Policy::MODE_FIELD) {
+                return 0;
+            }
             $bridge = FieldsBridge::fromConfig();
             if (!$bridge->canWrite()) {
                 // Said out loud: a mapping problem used to show only "0 updated" (VM 2026-11-03).

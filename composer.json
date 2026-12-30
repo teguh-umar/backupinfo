@@ -1,5 +1,5 @@
 {
-  "name": "pgn/backupinfo",
+  "name": "berkahsuite/backupinfo",
   "description": "GLPI plugin suite - Backup Info (Vinchin/Veritas)",
   "license": "GPL-3.0-or-later",
   "require": {},

@@ -271,6 +271,20 @@ function plugin_backupinfo_install()
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
     }
 
+    // 0.7.0: backup notes per Computer (moved from the Fields plugin)
+    if (!$DB->tableExists('glpi_plugin_backupinfo_notes')) {
+        $DB->doQuery("CREATE TABLE `glpi_plugin_backupinfo_notes` (
+            `id` int unsigned NOT NULL AUTO_INCREMENT,
+            `itemtype` varchar(100) NOT NULL DEFAULT '',
+            `items_id` int unsigned NOT NULL DEFAULT 0,
+            `notes` text,
+            `users_id` int unsigned NOT NULL DEFAULT 0,
+            `date_mod` timestamp NULL DEFAULT NULL,
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `unicity` (`itemtype`, `items_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
+    }
+
     // One-shot: drop the rc1/rc2 tables (install runs on every upgrade)
     $marker = Config::getConfigurationValues($ctx, ['rc_tables_dropped']);
     if (empty($marker['rc_tables_dropped'])) {
@@ -291,11 +305,12 @@ function plugin_backupinfo_install()
     $defaults = [
         'rpo_hours'              => 26,
         'rpo_grace_hours'        => 24,
-        'policy_mode'            => 'field',
+        'policy_mode'            => 'manual', // new installs; upgrades keep theirs until the import
         'fields_container'       => '',
         'fields_status_field'    => '',
         'fields_media_field'     => '',
         'fields_mandatory_field' => '',
+        'fields_notes_field'     => '',
         'run_pages_max'          => 20,
         'run_keep_months'        => 36,
         'restore_interval_months' => 12,
@@ -339,6 +354,15 @@ function plugin_backupinfo_install()
             if (\GlpiPlugin\Backupinfo\Profile::grantCreatePurgeToEditors()) {
                 Config::setConfigurationValues($ctx, ['config_rights_v020' => 1]);
             }
+        }
+    }
+
+    // 0.7.0: the document heading "Backup Info"; documents already linked get it once
+    if (\GlpiPlugin\Backupinfo\DocumentHeading::ensure() > 0) {
+        $marker = Config::getConfigurationValues($ctx, [\GlpiPlugin\Backupinfo\DocumentHeading::MARKER]);
+        if (empty($marker[\GlpiPlugin\Backupinfo\DocumentHeading::MARKER])) {
+            \GlpiPlugin\Backupinfo\DocumentHeading::backfill();
+            Config::setConfigurationValues($ctx, [\GlpiPlugin\Backupinfo\DocumentHeading::MARKER => 1]);
         }
     }
 

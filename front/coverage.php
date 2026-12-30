@@ -44,7 +44,7 @@ if (Session::haveRight(RightDefinition::CONFIG, READ)) {
     }
 }
 
-Html::header(__('Backup coverage', 'backupinfo'), '', \GlpiPlugin\Pgnsuite\Menu::SECTOR, 'backupinfo', 'coverage');
-\GlpiPlugin\Pgnsuite\Menu::renderSubNav('backupinfo', 'coverage');
+Html::header(__('Backup coverage', 'backupinfo'), '', \GlpiPlugin\Berkahsuite\Menu::SECTOR, 'backupinfo', 'coverage');
+\GlpiPlugin\Berkahsuite\Menu::renderSubNav('backupinfo', 'coverage');
 CoveragePage::render($model, $policy->mode(), $rpo, $unmatched, $unmatchedTotal, $now);
 Html::footer();
